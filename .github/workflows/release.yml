@@ -45,7 +45,7 @@ jobs:
             -o "dist/${name}/ttybeam" ./cmd/ttybeam
           cp LICENSE SECURITY.md "dist/${name}/"
           tar -C "dist/${name}" -czf "dist/${name}.tar.gz" .
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ttybeam-${{ matrix.goos }}-${{ matrix.goarch }}
           path: dist/*.tar.gz
