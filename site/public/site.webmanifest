@@ -1,0 +1,17 @@
+{
+  "name": "TTYBeam / 终端光束",
+  "short_name": "TTYBeam",
+  "description": "共享终端，不共享屏幕。",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#07090c",
+  "theme_color": "#07090c",
+  "icons": [
+    {
+      "src": "/brand/logo-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

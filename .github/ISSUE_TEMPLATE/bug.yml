@@ -1,0 +1,74 @@
+name: Bug 报告
+description: 报告可复现的问题
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。请不要贴真实协作链接、secret、私有终端输出或其他敏感数据。
+        安全问题请走 Security → Report a vulnerability。
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: "`ttybeam version` 或 commit SHA"
+      placeholder: v0.1.0 / 2583a63
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: host 系统
+      options:
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Linux (x86_64)
+        - Linux (arm64)
+        - 其他
+    validations:
+      required: true
+  - type: dropdown
+    id: browser
+    attributes:
+      label: viewer 环境
+      options:
+        - Chrome / Edge 桌面
+        - Safari 桌面
+        - iOS Safari
+        - Android Chrome
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 运行 ttybeam share
+        2. 打开链接
+        3. 输入 ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为
+      description: 可附脱敏后的日志或截图
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已去掉链接中的 secret 和终端中的敏感信息
+          required: true
+        - label: 我搜索过现有 issue，没有找到相同问题
+          required: true

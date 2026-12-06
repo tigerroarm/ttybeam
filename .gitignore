@@ -1,0 +1,13 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+dist/
+bin/
+make/
+node_modules/
+.wrangler/
+.vercel/
+coverage/
+*.log
+termbeam

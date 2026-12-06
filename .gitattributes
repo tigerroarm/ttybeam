@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.go text
+*.ts text
+*.md text
+*.sh text eol=lf
+*.png binary
+*.jpg binary
+*.webp binary
+*.woff2 binary

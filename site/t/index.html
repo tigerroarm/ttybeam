@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#07090c" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws: wss:; base-uri 'none'; form-action 'none'; object-src 'none'"
+    />
+    <title>TTYBeam Viewer</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/viewer/viewer.css" />
+    <script src="/config.js"></script>
+    <script type="module" src="/src/viewer/main.ts"></script>
+  </head>
+  <body class="viewer-body">
+    <a class="skip-link" href="#terminalMount">跳到终端</a>
+
+    <div class="viewer-app" id="viewerApp" data-mode="read">
+      <header class="viewer-header">
+        <a class="viewer-brand" href="/" aria-label="返回 TTYBeam 首页">
+          <img src="/brand/logo-mark.svg" alt="" width="27" height="27" />
+          <span class="viewer-brand-name">TTYBeam</span>
+          <span class="viewer-product-label">viewer</span>
+        </a>
+
+        <div class="session-identity">
+          <span class="session-label">ROOM</span>
+          <code id="roomId">────────</code>
+          <span class="identity-divider"></span>
+          <span class="connection-badge is-connecting" id="connectionBadge" aria-live="polite">
+            <i></i>
+            <span id="connectionLabel">正在连接</span>
+          </span>
+        </div>
+
+        <div class="viewer-actions">
+          <span class="permission-badge read-mode" id="permissionBadge">
+            <svg class="icon"><use href="#icon-eye" /></svg>
+            <span>只读</span>
+          </span>
+          <span class="permission-badge write-mode" id="permissionBadgeWrite" hidden>
+            <svg class="icon"><use href="#icon-warn" /></svg>
+            <span>协作 · 可输入</span>
+          </span>
+          <button class="icon-button" id="copySelection" type="button" aria-label="复制终端中的选中文字" title="复制选中文字">
+            <svg class="icon"><use href="#icon-copy" /></svg>
+          </button>
+          <a
+            class="icon-button viewer-doc-link"
+            href="https://github.com/tigerroarm/ttybeam/blob/main/docs/security.md"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="查看安全说明"
+            title="安全说明"
+          >
+            <svg class="icon"><use href="#icon-shield" /></svg>
+          </a>
+        </div>
+      </header>
+
+      <div class="write-warning" id="writeWarning" hidden role="alert">
+        <svg class="icon"><use href="#icon-warn" /></svg>
+        <p>
+          <strong>协作模式：你在当前终端拥有输入权限。</strong>
+          可写链接等同于把当前 shell 权限交给对方。只发给信任的人，不要公开发布。
+        </p>
+      </div>
+
+      <main class="viewer-main">
+        <section class="terminal-shell" id="terminalShell" aria-label="远程终端">
+          <div class="terminal-toolbar">
+            <div class="terminal-context">
+              <span class="terminal-led"></span>
+              <span id="sessionTitle">远程终端</span>
+              <span class="terminal-host-size" id="hostSize">等待主机 meta</span>
+            </div>
+            <div class="terminal-tools">
+              <span class="toolbar-security">
+                <svg class="icon"><use href="#icon-lock" /></svg>
+                E2EE
+              </span>
+              <span class="toolbar-dim">终端尺寸由 host 决定</span>
+            </div>
+          </div>
+
+          <div class="terminal-viewport">
+            <div class="terminal-mount" id="terminalMount" tabindex="0" aria-label="终端输出与输入区域"></div>
+
+            <div class="connection-overlay" id="connectionOverlay">
+              <div class="overlay-card">
+                <div class="overlay-signal" aria-hidden="true">
+                  <span></span><span></span><span></span>
+                </div>
+                <p class="overlay-kicker" id="overlayKicker">SECURE SESSION</p>
+                <h1 id="overlayTitle">正在连接…</h1>
+                <p id="overlayText">正在建立加密 WebSocket，并等待 host 确认房间。</p>
+                <button class="retry-button" id="retryButton" type="button" hidden>
+                  <svg class="icon"><use href="#icon-refresh" /></svg>
+                  立即重试
+                </button>
+                <p class="overlay-hint" id="overlayHint">
+                  密钥只保留在当前页面内存中，不会发送给页面服务器；刷新需重新打开原链接。
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="terminal-footer">
+            <span class="footer-lock">
+              <svg class="icon"><use href="#icon-lock" /></svg>
+              AES-256-GCM · 端到端加密
+            </span>
+            <span class="footer-center">OSC 52 剪贴板写入已拦截</span>
+            <span class="footer-reconnect" id="reconnectStatus">等待连接</span>
+          </div>
+
+          <div class="mobile-input-ui" id="mobileInputUi" hidden>
+            <div class="ime-composer" id="imeComposer" hidden>
+              <div class="ime-head">
+                <div>
+                  <strong>中文输入</strong>
+                  <span>先在本机完成输入法组合，再发送到终端</span>
+                </div>
+                <button class="ime-close" id="imeClose" type="button" aria-label="关闭中文输入面板">
+                  <svg class="icon"><use href="#icon-close" /></svg>
+                </button>
+              </div>
+              <textarea
+                id="imeInput"
+                rows="2"
+                inputmode="text"
+                enterkeyhint="send"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder="例如：请帮我检查一下这段报错"
+              ></textarea>
+              <div class="ime-actions">
+                <span id="imeCompositionHint"></span>
+                <button class="ime-button subtle" id="imeNewline" type="button">换行</button>
+                <button class="ime-button" id="imeSend" type="button">发送文本</button>
+                <button class="ime-button send-enter" id="imeSendEnter" type="button">发送并回车</button>
+              </div>
+            </div>
+
+            <div class="quick-keys" id="quickKeys" role="toolbar" aria-label="终端快捷键">
+              <button type="button" data-quick-key="esc" aria-label="Escape">Esc</button>
+              <button type="button" data-quick-key="tab" aria-label="Tab">Tab</button>
+              <button type="button" class="key-warn" data-quick-key="ctrl-c" aria-label="Control C">Ctrl C</button>
+              <button type="button" data-quick-key="left" aria-label="左方向键">←</button>
+              <button type="button" data-quick-key="up" aria-label="上方向键">↑</button>
+              <button type="button" data-quick-key="down" aria-label="下方向键">↓</button>
+              <button type="button" data-quick-key="right" aria-label="右方向键">→</button>
+              <span class="quick-divider" aria-hidden="true"></span>
+              <button type="button" data-quick-char="|" aria-label="竖线">|</button>
+              <button type="button" data-quick-char="/" aria-label="斜杠">/</button>
+              <button type="button" data-quick-char="-" aria-label="减号">-</button>
+              <button type="button" data-quick-char="_" aria-label="下划线">_</button>
+              <button type="button" data-quick-char="~" aria-label="波浪号">~</button>
+              <button type="button" data-quick-char=":" aria-label="冒号">:</button>
+              <button type="button" data-quick-char="?" aria-label="问号">?</button>
+              <button type="button" class="ime-trigger" id="imeTrigger" aria-label="打开中文输入面板">中</button>
+            </div>
+          </div>
+        </section>
+
+        <p class="viewer-caption">
+          <span>Share the terminal, not the screen.</span>
+          <span id="secureContextLabel">密钥只留内存 · 刷新需原链接</span>
+        </p>
+      </main>
+    </div>
+
+    <div class="viewer-toast" id="viewerToast" role="status" aria-live="polite"></div>
+    <p class="sr-only" id="liveStatus" aria-live="polite"></p>
+
+    <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="icon-eye" viewBox="0 0 24 24">
+        <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+        <circle cx="12" cy="12" r="3" />
+      </symbol>
+      <symbol id="icon-warn" viewBox="0 0 24 24">
+        <path d="M10.3 4.2 2.5 18a2 2 0 0 0 1.8 3h15.4a2 2 0 0 0 1.8-3L13.7 4.2a2 2 0 0 0-3.4 0Z" />
+        <path d="M12 9v4M12 17h.01" />
+      </symbol>
+      <symbol id="icon-copy" viewBox="0 0 24 24">
+        <rect x="8" y="8" width="11" height="11" rx="2" />
+        <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+      </symbol>
+      <symbol id="icon-shield" viewBox="0 0 24 24">
+        <path d="M12 2.8 20 6v5.2c0 4.6-3.1 8.6-8 10-4.9-1.4-8-5.4-8-10V6l8-3.2Z" />
+        <path d="m8.7 12 2.1 2.1 4.5-4.6" />
+      </symbol>
+      <symbol id="icon-lock" viewBox="0 0 24 24">
+        <rect x="5" y="10" width="14" height="11" rx="3" />
+        <path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10M12 14v3" />
+      </symbol>
+      <symbol id="icon-refresh" viewBox="0 0 24 24">
+        <path d="M20 7v5h-5M4 17v-5h5" />
+        <path d="M6.1 9a7 7 0 0 1 11.6-2.4L20 9M4 15l2.3 2.4A7 7 0 0 0 17.9 15" />
+      </symbol>
+      <symbol id="icon-close" viewBox="0 0 24 24">
+        <path d="m6 6 12 12M18 6 6 18" />
+      </symbol>
+    </svg>
+  </body>
+</html>
