@@ -20,7 +20,7 @@ func TestRenderChineseDashboard(t *testing.T) {
 		t.Fatalf("Render: %v", err)
 	}
 	rendered := out.String()
-	for _, want := range []string{"TTYBEAM", "终端光束", "共享终端，不共享屏幕。", "只读链接", "30 分钟", info.ReadOnlyURL} {
+	for _, want := range []string{"TTYBEAM", "共享终端，不共享屏幕。", "只读链接", "30 分钟", info.ReadOnlyURL} {
 		if !strings.Contains(rendered, want) {
 			t.Fatalf("render missing %q:\n%s", want, rendered)
 		}

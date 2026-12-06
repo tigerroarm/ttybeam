@@ -1,7 +1,7 @@
 # TTYBeam Relay
 
-终端光束（TTYBeam）的窄数据面 relay。它只管理房间、presence 和密文转发，
-不理解终端内容，也不持有 `out_secret` / `in_secret`。
+TTYBeam 的 relay。它管理房间、presence 和消息转发，不解析终端内容，
+也不持有 `out_secret` / `in_secret`。
 
 > 共享终端，不共享屏幕。
 

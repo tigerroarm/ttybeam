@@ -9,10 +9,10 @@
 
 - 一条命令把真实 PTY 分享到浏览器。
 - 只读链接与显式协作链接。
-- AES-256-GCM 端到端加密，relay 只转发密文。
+- AES-256-GCM 端到端加密，relay 转发密文和控制消息。
 - Cloudflare Workers + Durable Objects relay。
 - xterm.js 浏览器 viewer，支持移动端软键盘和断线重连。
-- 中文官网、完整协议与自托管说明。
+- 英文 / 简体中文双语官网、完整协议与自托管说明。
 - host 本地按 `Ctrl-]` 可立即结束分享；`Ctrl-C` 仍原样发送给被分享的 shell。
 
 ### Security

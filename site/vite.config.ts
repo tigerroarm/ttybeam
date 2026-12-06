@@ -67,6 +67,7 @@ export default defineConfig({
       input: {
         main: "index.html",
         viewer: "t/index.html",
+        zh: "zh/index.html",
       },
     },
   },

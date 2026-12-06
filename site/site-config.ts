@@ -1,6 +1,5 @@
 export const siteConfig = {
   name: "TTYBeam",
-  nameCn: "终端光束",
   domain: "https://ttybeam.pages.dev",
   githubRepo: "https://github.com/tigerroarm/ttybeam",
   readme: "https://github.com/tigerroarm/ttybeam/blob/main/README.md",

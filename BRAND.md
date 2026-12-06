@@ -1,51 +1,34 @@
-# TTYBeam 品牌基线
+# TTYBeam brand notes
 
-## 名称
+## Name
 
-- 英文：TTYBeam
-- 中文：终端光束
-- CLI：`ttybeam`
-- 仓库：`tigerroarm/ttybeam`
+- Public name: TTYBeam
+- CLI: `ttybeam`
+- Repository: `tigerroarm/ttybeam`
+- There is no Chinese product alias. Use TTYBeam in Chinese copy as well.
 
-## 口号
+## Positioning
 
-- 主口号：**共享终端，不共享屏幕。**
-- 英文：**Share the terminal, not the screen.**
-- Hero 文案：**All you need is a terminal.**
-- 中文辅助句：**一条命令，把终端递给任何人。**
+English: The same terminal session, on another device.
 
-## 一句话定位
+Chinese: 同一个终端会话，换台设备就能打开。
 
-TTYBeam 是面向中文开发者的端到端加密终端协作工具。一条命令生成链接，
-对方在浏览器或手机上直接看到并接管你的终端；不共享整块屏幕，不用装客户端，
-不暴露完整桌面。
+Tagline:
 
-## 为什么好用
+- Share the terminal, not the screen.
+- 共享终端，不共享屏幕。
 
-- 终端流量极小，2G / 高铁 / 酒店 Wi-Fi 也比屏幕共享稳定。
-- 浏览器即开即用，手机也能接管 Claude Code、Codex、SSH 和救火命令。
-- 默认只读；需要输入时再发“协作链接”，把权限边界说清楚。
-- 端到端加密，relay 只转发密文。
-- 可复制、可审计、可自托管；不会把整个桌面、通知和隐私一起共享出去。
-- 对中文输入法、移动端软键盘、弱网重连和国内网络环境做针对性优化。
+## Voice
 
-## 视觉
+- Say what the product does, what the viewer sees, and what the host keeps running.
+- State the read-only and writable permissions separately.
+- Call out relay metadata and the limits of end-to-end encryption.
+- Do not promise availability, absolute security, or a stable connection in every region.
+- Use "TTYBeam" as the product name. Do not add a Chinese translation or metaphor.
 
-- 底色：近黑 `#07090c`
-- 终端绿：`#7CFFB2`
-- 冷蓝：`#64D8FF`
-- 暖橙：`#FFB86B`
-- 字体：系统中文字体优先，终端使用 `JetBrains Mono` 风格的等宽字体回退
-- 视觉语言：光束、终端光标、扫描线、轻微噪点、克制的霓虹，不要赛博朋克大杂烩
+## Visual
 
-## 语气
-
-- 简体中文优先，英文只做技术名词和短口号。
-- 直接、克制、工程感，不卖焦虑。
-- 明确说明“可输入链接等同于把当前 shell 权限交给对方”。
-- 不使用“绝对安全”“无法泄露”等不可验证表述。
-
-## 致谢
-
-TTYBeam 的交互灵感来自 Wave Terminal 对 block、PTY、RPC 和终端事件的拆分。
-感谢 Wave Terminal 团队与所有开源终端项目。
+- Near-black background, warm off-white text, soft green accent.
+- Thin borders, terminal-like details, restrained spacing.
+- Avoid neon gradients, floating cards, glow effects, and decorative beam imagery.
+- Use the terminal itself as the main visual, not abstract marketing art.

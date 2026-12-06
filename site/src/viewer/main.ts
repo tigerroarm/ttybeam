@@ -44,19 +44,19 @@ const quickKeyValues: Record<string, string> = {
 const sessionErrorCopy = {
   missing_room: {
     title: "链接缺少房间",
-    text: "请重新复制 host 给出的完整 viewer 链接，路径应当包含 /t/<room>。",
+    text: "请重新复制发起分享的电脑给出的完整链接，路径应当包含 /t/<room>。",
   },
   missing_key: {
     title: "链接缺少密钥",
-    text: "请重新打开 host 给出的完整原链接。浏览器读取 #k=… 后会立即从地址栏移除片段，刷新页面无法恢复密钥。",
+    text: "请重新打开发起分享的电脑给出的完整原链接。浏览器读取 #k=… 后会立即从地址栏移除片段，刷新页面无法恢复密钥。",
   },
   invalid_room: {
     title: "房间标识无效",
-    text: "这个链接的房间部分格式不正确。请回到 host 重新生成分享链接。",
+    text: "这个链接的房间部分格式不正确。请回到发起分享的电脑重新生成分享链接。",
   },
   invalid_key: {
     title: "终端密钥格式无效",
-    text: "密钥被截断或改动过。请重新打开 host 输出的原链接，不要手工修改 # 后的内容。",
+    text: "密钥被截断或改动过。请重新打开发起分享的电脑输出的原链接，不要手工修改 # 后的内容。",
   },
 } as const;
 
@@ -136,7 +136,7 @@ function startViewer(): void {
       "浏览器无法初始化加密终端会话。",
       message === "missing_relay_url"
         ? "部署时请先在 config.js 中设置 window.TTYBEAM_RELAY。"
-        : "请重新打开 host 给出的原链接；如果问题持续，检查浏览器是否支持 WebCrypto 与 WebSocket。",
+        : "请重新打开发起分享的电脑给出的原链接；如果问题持续，检查浏览器是否支持 WebCrypto 与 WebSocket。",
     );
   });
 }
@@ -186,7 +186,7 @@ function renderSessionError(error: keyof typeof sessionErrorCopy): void {
   elements.reconnectStatus.textContent = "未连接";
   elements.secureContextLabel.textContent = "密钥不会发送给页面服务器 · 刷新需重新打开原链接";
   setConnection("error", "链接无效");
-  showOverlay("LINK ERROR", copy.title, copy.text, "请从 host 重新获取链接。", false);
+  showOverlay("LINK ERROR", copy.title, copy.text, "请从发起分享的电脑重新获取链接。", false);
   elements.overlay.classList.add("has-error");
   document.title = "链接无效 · TTYBeam Viewer";
 }
@@ -245,17 +245,17 @@ async function boot(session: ViewerSession): Promise<void> {
     scrollback: 5_000,
     smoothScrollDuration: 90,
     theme: {
-      background: "#080d0b",
-      foreground: "#d4e3da",
-      cursor: "#7cffb2",
+      background: "#0d0f0d",
+      foreground: "#d8dbd2",
+      cursor: "#9be7b5",
       cursorAccent: "#07100b",
       selectionBackground: "#24523a",
       selectionForeground: "#f4fff7",
       black: "#07100b",
       red: "#ff8585",
-      green: "#7cffb2",
-      yellow: "#ffb86b",
-      blue: "#64d8ff",
+      green: "#9be7b5",
+      yellow: "#e5b36b",
+      blue: "#a6c7d3",
       magenta: "#d9a7ff",
       cyan: "#7cf4ff",
       white: "#d4e3da",
@@ -455,7 +455,7 @@ async function boot(session: ViewerSession): Promise<void> {
     showOverlay(
       "SECURE SESSION",
       "正在连接…",
-      "正在建立加密 WebSocket，并等待 host 确认房间。",
+      "正在建立加密 WebSocket，并等待发起分享的电脑确认房间。",
       "密钥只保留在当前页面内存中，不会发送给页面服务器；刷新需重新打开原链接。",
       false,
     );
@@ -571,7 +571,7 @@ async function boot(session: ViewerSession): Promise<void> {
       showOverlay(
         "SESSION READY",
         "已连接，等待终端…",
-        "host 已确认会话。正在接收加密的 meta、回放分片与实时输出。",
+        "发起分享的电脑已确认会话。正在接收加密的会话信息、回放分片与实时输出。",
         writable ? "输入已启用。可写链接等同于把当前 shell 权限交给对方。" : "只读链接不会发送输入帧。",
         false,
       );
@@ -621,7 +621,7 @@ async function boot(session: ViewerSession): Promise<void> {
       }
       if (!decryptFailureShown) {
         decryptFailureShown = true;
-        showToast("收到无法解密的终端帧。链接可能不完整，或 host 使用了不同协议版本。", "error", 6_000);
+        showToast("收到无法解密的终端帧。链接可能不完整，或发起分享的电脑使用了不同协议版本。", "error", 6_000);
       }
       return;
     }
@@ -642,7 +642,7 @@ async function boot(session: ViewerSession): Promise<void> {
           staleOutputWarningAt = now;
           showToast(
             anchorRequired
-              ? "新连接的首帧不是 host 定向 meta，已丢弃。"
+              ? "新连接的首帧不是发起分享的电脑定向发送的会话信息，已丢弃。"
               : "收到旧输出帧，已按全局序号丢弃。",
             "error",
             5_000,
@@ -662,7 +662,7 @@ async function boot(session: ViewerSession): Promise<void> {
       const cols = Number(payload.cols);
       const rows = Number(payload.rows);
       if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols < 10 || rows < 3) {
-        showToast("host 发送了无效的终端尺寸，已保持本地显示。", "error");
+        showToast("发起分享的电脑发送了无效的终端尺寸，已保持本地显示。", "error");
         return;
       }
 
@@ -671,7 +671,7 @@ async function boot(session: ViewerSession): Promise<void> {
       // The host PTY is the single source of truth. No viewer resize frame exists in v1.
       terminal.resize(cols, rows);
       scheduleTerminalFit();
-      elements.hostSize.textContent = `${cols} × ${rows} · host`;
+      elements.hostSize.textContent = `${cols} × ${rows}`;
       if (typeof payload.title === "string" && payload.title.trim()) {
         const title = payload.title.trim().slice(0, 160);
         elements.sessionTitle.textContent = title;
@@ -680,7 +680,7 @@ async function boot(session: ViewerSession): Promise<void> {
       elements.reconnectStatus.textContent =
         payload.ttl && Number(payload.ttl) > 0 ? `会话剩余约 ${Math.ceil(Number(payload.ttl) / 60)} 分钟` : "实时连接";
       if (writable && !state.hostAllowsInput) {
-        showToast("host 没有为当前会话开放输入权限。", "error");
+        showToast("发起分享的电脑没有为当前会话开放输入权限。", "error");
       }
       updateInputAvailability();
       return;
@@ -926,8 +926,8 @@ async function boot(session: ViewerSession): Promise<void> {
     showOverlay(
       "CONNECTION LOST",
       "连接已断开",
-      "主机可能结束了会话，或网络暂时中断。保持此页打开，viewer 会自动重连。",
-      "若 host 已退出，这个链接不会恢复。若只是网络波动，重连后会重新接收 meta 和最近的 PTY 回放。",
+      "发起分享的电脑可能结束了会话，或网络暂时中断。保持此页打开，页面会自动重连。",
+      "若发起分享的电脑已退出，这个链接不会恢复。若只是网络波动，重连后会重新接收会话信息和最近的 PTY 回放。",
       true,
     );
     elements.reconnectStatus.textContent = `${Math.round(delay / 1_000)} 秒后重连`;
@@ -940,10 +940,10 @@ async function boot(session: ViewerSession): Promise<void> {
     state.paused = true;
     updateInputAvailability();
     const messages: Record<string, string> = {
-      room_full: "这个房间的 viewer 已满（协议上限 8 个）。",
-      room_not_found: "relay 上找不到这个房间，host 可能已经结束分享。",
+      room_full: "这个房间的连接数已满（协议上限 8 个）。",
+      room_not_found: "relay 上找不到这个房间，发起分享的电脑可能已经结束分享。",
       auth_failed: "relay 拒绝了认证哈希。链接可能损坏或来自另一场会话。",
-      invalid_hello: "relay 不接受当前 viewer 握手。",
+      invalid_hello: "relay 不接受当前页面的握手。",
       invalid_frame: "relay 拒绝了某个连接帧。",
     };
     const text = messages[code] ?? (serverMessage || "relay 返回了一个无法识别的错误。");
@@ -971,7 +971,7 @@ async function boot(session: ViewerSession): Promise<void> {
     showOverlay(
       "SESSION ENDED",
       "会话已结束",
-      exitCode === null ? "host 的 shell 已退出，或分享被主动关闭。" : `host 的 shell 已退出（code ${exitCode}）。`,
+      exitCode === null ? "被分享的 shell 已退出，或分享被主动关闭。" : `被分享的 shell 已退出（code ${exitCode}）。`,
       "这个链接不能重新打开旧会话。重新分享会生成新的房间和密钥。",
       false,
     );

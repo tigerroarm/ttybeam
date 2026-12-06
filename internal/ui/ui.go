@@ -41,7 +41,7 @@ func Render(w io.Writer, info SessionInfo, opts Options) error {
 	var b strings.Builder
 
 	fmt.Fprintln(&b)
-	fmt.Fprintf(&b, "  %s\n", paint(opts.Color, green+bold, "━━━  TTYBEAM · 终端光束  ━━━━━━━━━━━━━━━━━━━━━"))
+	fmt.Fprintf(&b, "  %s\n", paint(opts.Color, green+bold, "━━━  TTYBEAM  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"))
 	fmt.Fprintf(&b, "  %s\n\n", paint(opts.Color, blue, "共享终端，不共享屏幕。"))
 
 	fmt.Fprintf(&b, "  %s  %s\n", paint(opts.Color, muted, "● 会话"), paint(opts.Color, green, "已加密上线"))

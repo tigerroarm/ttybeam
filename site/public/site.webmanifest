@@ -1,11 +1,11 @@
 {
-  "name": "TTYBeam / 终端光束",
+  "name": "TTYBeam",
   "short_name": "TTYBeam",
-  "description": "共享终端，不共享屏幕。",
+  "description": "The same terminal session, on another device. Share the terminal, not the screen.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#07090c",
-  "theme_color": "#07090c",
+  "background_color": "#0b0c0b",
+  "theme_color": "#0b0c0b",
   "icons": [
     {
       "src": "/brand/logo-mark.svg",

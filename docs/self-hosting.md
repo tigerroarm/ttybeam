@@ -2,7 +2,7 @@
 
 TTYBeam 由两部分组成：
 
-- **relay**：Cloudflare Worker + Durable Object，负责房间、presence、TTL 和密文转发；
+- **relay**：Cloudflare Worker + Durable Object，负责房间、presence、TTL 和密文/控制消息转发；
 - **viewer**：纯静态站点，在浏览器中解密终端字节并显示 xterm.js 终端。
 
 CLI 在用户自己的 macOS/Linux/WSL 主机上运行。当前仓库只提供 Cloudflare Workers relay；
@@ -162,6 +162,60 @@ ttybeam share --relay wss://relay.example.com/ws
 
 两种都会造成连接或认证失败。部署后用 `ttybeam share` 生成一条链接，在浏览器中完整走通
 只读和可写两条路径。
+
+## 5.1 通过 Tailscale 访问私有 relay
+
+Tailscale 提供的是网络接入。TTYBeam 目前没有 `--tailscale` 开关，也不能把 Tailscale 的
+身份自动映射成 TTYBeam 的用户。下面的方式适合内部测试：relay 只暴露在 tailnet 内，host
+和打开 viewer 的设备都在同一个 tailnet。
+
+在一台 tailnet 机器上启动本地 relay：
+
+```sh
+cd relay
+npm ci
+npm run dev -- --local --port 8787
+```
+
+另开一个终端，把这个端口发布到 tailnet：
+
+```sh
+tailscale serve --bg 8787
+tailscale serve status
+```
+
+`tailscale serve` 会给出类似下面的地址，并自动使用 Tailscale 的证书：
+
+```text
+https://relay-host.tailnet-name.ts.net
+```
+
+先验证健康接口：
+
+```sh
+curl -fsS https://relay-host.tailnet-name.ts.net/healthz
+```
+
+把 viewer 的 `site/public/config.js` 指向同一个地址：
+
+```js
+window.TTYBEAM_RELAY = "wss://relay-host.tailnet-name.ts.net/ws";
+```
+
+host 也用这个地址生成链接：
+
+```sh
+TTYBEAM_RELAY=wss://relay-host.tailnet-name.ts.net/ws \
+TTYBEAM_VIEWER=https://viewer.example.com \
+ttybeam share
+```
+
+viewer 站点可以是自己的 Cloudflare Pages 部署，也可以是局域网或 tailnet 里的静态站点。
+打开链接的设备必须能访问这个 relay 地址，否则页面能加载，WebSocket 仍会连接失败。
+
+这里的 `wrangler dev` 是开发服务器，适合验证路径和内部临时使用。生产环境要自己维护运行
+relay 的机器、监控、升级和 TLS，并确认 Tailscale ACL 只允许需要访问的人。Tailscale
+不会自动解决中国大陆可达性、Cloudflare 账号限制或 TTYBeam 的 shell 权限边界。
 
 ## 6. 本地开发
 

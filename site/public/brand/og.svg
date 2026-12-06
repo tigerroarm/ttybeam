@@ -1,82 +1,78 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
-  <title id="title">TTYBeam / 终端光束 — 共享终端，不共享屏幕。</title>
-  <desc id="desc">Dark terminal illustration with the TTYBeam mark and slogan.</desc>
+  <title id="title">TTYBeam — The same terminal, on another device</title>
+  <desc id="desc">A dark technical card with the TTYBeam wordmark, product statement, and two terminal panels showing the same PTY on a host and in a browser.</desc>
   <defs>
-    <linearGradient id="beam" x1="0" y1="1" x2="1" y2="0">
-      <stop stop-color="#7CFFB2"/>
-      <stop offset=".62" stop-color="#64D8FF"/>
-      <stop offset="1" stop-color="#7CFFB2"/>
-    </linearGradient>
-    <linearGradient id="title" x1="84" y1="280" x2="770" y2="430" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#F4FFF8"/>
-      <stop offset=".58" stop-color="#7CFFB2"/>
-      <stop offset="1" stop-color="#64D8FF"/>
-    </linearGradient>
-    <radialGradient id="aura" cx="0" cy="0" r="1" gradientTransform="translate(960 245) rotate(132) scale(470 460)" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#64D8FF" stop-opacity=".24"/>
-      <stop offset=".55" stop-color="#7CFFB2" stop-opacity=".08"/>
-      <stop offset="1" stop-color="#07090C" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid" width="42" height="42" patternUnits="userSpaceOnUse">
-      <path d="M42 0H0V42" fill="none" stroke="#B4FFD7" stroke-opacity=".055"/>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#c6d1c8" stroke-opacity=".035"/>
     </pattern>
-    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="6" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
   </defs>
-  <rect width="1200" height="630" fill="#07090C"/>
-  <rect width="1200" height="630" fill="url(#aura)"/>
+
+  <rect width="1200" height="630" fill="#0b0c0b"/>
   <rect width="1200" height="630" fill="url(#grid)"/>
-  <path d="M795 630 1004 80h82L877 630h-82Z" fill="url(#beam)" opacity=".08" filter="url(#glow)"/>
-  <g transform="translate(84 74)">
-    <rect width="50" height="50" rx="13" fill="#0A0F0E" stroke="#365347"/>
-    <path d="M10 38 26 12h10L20 38H10Z" fill="url(#beam)"/>
-    <path d="M22 38 38 12" stroke="#E8FFF3" stroke-width="1.2"/>
-    <rect x="31" y="35" width="11" height="3.6" rx="1.8" fill="url(#beam)"/>
-    <text x="68" y="30" fill="#F1F7F4" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="25" font-weight="650" letter-spacing="-.8">TTYBeam</text>
-    <text x="69" y="49" fill="#7F9B8E" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" letter-spacing="3.4">终端光束</text>
+
+  <g transform="translate(72 54)">
+    <rect width="46" height="46" rx="11" fill="#111410" stroke="#384036"/>
+    <path d="M11 35 25 12h9L20 35H11Z" fill="#9be7b5"/>
+    <path d="M22 35 36 12" stroke="#e8f8ed" stroke-width="1.1" opacity=".85"/>
+    <rect x="30" y="31" width="10" height="3.2" rx="1.6" fill="#9be7b5"/>
+    <text x="60" y="29" fill="#f3f2eb" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="24" font-weight="650" letter-spacing="-.8">TTYBeam</text>
   </g>
-  <g font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
-    <text x="84" y="234" fill="#7CFFB2" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" letter-spacing="2.4">OPEN SOURCE · END-TO-END ENCRYPTED</text>
-    <text x="84" y="331" fill="#F4F8F5" font-size="63" font-weight="700" letter-spacing="-4">共享终端，</text>
-    <text x="84" y="418" fill="#7CFFB2" font-size="63" font-weight="700" letter-spacing="-4">不共享屏幕。</text>
-    <text x="88" y="470" fill="#91A79D" font-size="22" letter-spacing="-.2">一条命令，把终端递给任何人。</text>
+
+  <g font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+    <text x="72" y="180" fill="#9be7b5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" letter-spacing="2.2">OPEN SOURCE TERMINAL SHARING</text>
+    <text x="72" y="267" fill="#f3f2eb" font-size="62" font-weight="700" letter-spacing="-3.2">The same terminal,</text>
+    <text x="72" y="339" fill="#9be7b5" font-size="62" font-weight="700" letter-spacing="-3.2">on another device.</text>
+    <text x="74" y="397" fill="#b9c0b5" font-size="24" letter-spacing="-.2">Share the terminal, not the screen.</text>
   </g>
-  <g transform="translate(806 122)">
-    <rect width="310" height="382" rx="18" fill="#0A0F0E" stroke="#2A4138" stroke-width="1.3"/>
-    <rect x="1" y="1" width="308" height="37" rx="17" fill="#0D1411"/>
-    <circle cx="19" cy="19" r="4" fill="#FF7C7C" opacity=".8"/>
-    <circle cx="33" cy="19" r="4" fill="#FFB86B" opacity=".8"/>
-    <circle cx="47" cy="19" r="4" fill="#7CFFB2" opacity=".8"/>
-    <rect x="239" y="11" width="52" height="16" rx="8" fill="#7CFFB2" fill-opacity=".11" stroke="#7CFFB2" stroke-opacity=".24"/>
-    <circle cx="250" cy="19" r="2.5" fill="#7CFFB2"/>
-    <text x="257" y="22.5" fill="#A8FFCC" font-family="ui-monospace, Menlo, monospace" font-size="8">E2EE</text>
-    <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
-      <text x="22" y="72" fill="#5F7B6E" font-size="10">difan@macbook  ~/code/api</text>
-      <text x="22" y="101" fill="#7CFFB2" font-size="12">$</text>
-      <text x="39" y="101" fill="#EAF9F0" font-size="12">ttybeam share</text>
-      <text x="22" y="131" fill="#64D8FF" font-size="10">●  room ready</text>
-      <text x="22" y="151" fill="#8BA298" font-size="9.5">https://ttybeam.pages.dev/t/8fQ2…</text>
-      <text x="22" y="173" fill="#8BA298" font-size="9.5">mode  read-only · expires 30m</text>
-      <path d="M22 192h266" stroke="#21342C"/>
-      <text x="22" y="215" fill="#8BA298" font-size="9.5">✓  手机浏览器 joined</text>
-      <text x="22" y="240" fill="#D7E8DF" font-size="10">$ git status --short</text>
-      <text x="22" y="258" fill="#FFB86B" font-size="10"> M src/auth/session.ts</text>
-      <text x="22" y="276" fill="#FFB86B" font-size="10"> M src/auth/token.ts</text>
-      <text x="22" y="307" fill="#5F7B6E" font-size="9.5">snapshot · encrypted · 2.1 KB</text>
-      <rect x="22" y="335" width="266" height="30" rx="8" fill="#7CFFB2" fill-opacity=".07" stroke="#7CFFB2" stroke-opacity=".2"/>
-      <circle cx="37" cy="350" r="3" fill="#7CFFB2"/>
-      <text x="48" y="353.5" fill="#A9DCC2" font-size="8.5">SHARE THE TERMINAL, NOT THE SCREEN.</text>
-      <rect x="22" y="362" width="8" height="3" rx="1.5" fill="#7CFFB2"/>
+
+  <g transform="translate(790 104)">
+    <rect width="338" height="186" rx="10" fill="#111310" stroke="#292d27"/>
+    <path d="M0 10a10 10 0 0 1 10-10h318a10 10 0 0 1 10 10v27H0V10Z" fill="#151814"/>
+    <circle cx="18" cy="18" r="4" fill="#8f5f58"/>
+    <circle cx="31" cy="18" r="4" fill="#8f7a50"/>
+    <circle cx="44" cy="18" r="4" fill="#5f8f6b"/>
+    <text x="60" y="22" fill="#9aa197" font-family="ui-monospace, Menlo, monospace" font-size="10">host · terminal</text>
+    <rect x="276" y="11" width="44" height="16" rx="4" fill="#17251c" stroke="#375344"/>
+    <text x="286" y="22" fill="#9be7b5" font-family="ui-monospace, Menlo, monospace" font-size="8">E2EE</text>
+    <g font-family="ui-monospace, Menlo, monospace" font-size="11">
+      <text x="20" y="65" fill="#6d756b">you@laptop  ~/code/api</text>
+      <text x="20" y="88" fill="#9be7b5">$</text>
+      <text x="36" y="88" fill="#f3f2eb">ttybeam share</text>
+      <text x="20" y="111" fill="#9be7b5">● Read-only link ready</text>
+      <text x="20" y="132" fill="#9aa197">https://ttybeam.pages.dev/t/8fQ2x…</text>
+      <text x="20" y="153" fill="#9aa197">mode  read-only · expires in 30m</text>
     </g>
+    <text x="318" y="174" text-anchor="end" fill="#6d756b" font-family="ui-monospace, Menlo, monospace" font-size="8">host · running</text>
   </g>
+
+  <g transform="translate(790 304)">
+    <text x="169" y="-8" text-anchor="middle" fill="#9aa197" font-family="ui-monospace, Menlo, monospace" font-size="9">AES-256-GCM over WebSocket</text>
+  </g>
+
+  <g transform="translate(790 320)">
+    <rect width="338" height="204" rx="10" fill="#111310" stroke="#292d27"/>
+    <path d="M0 10a10 10 0 0 1 10-10h318a10 10 0 0 1 10 10v27H0V10Z" fill="#151814"/>
+    <circle cx="18" cy="18" r="4" fill="#8f5f58"/>
+    <circle cx="31" cy="18" r="4" fill="#8f7a50"/>
+    <circle cx="44" cy="18" r="4" fill="#5f8f6b"/>
+    <text x="60" y="22" fill="#9aa197" font-family="ui-monospace, Menlo, monospace" font-size="10">browser · viewer</text>
+    <rect x="267" y="11" width="53" height="16" rx="4" fill="#151814" stroke="#3a4037"/>
+    <text x="278" y="22" fill="#b9c0b5" font-family="ui-monospace, Menlo, monospace" font-size="8">read-only</text>
+    <g font-family="ui-monospace, Menlo, monospace" font-size="11">
+      <text x="20" y="65" fill="#6d756b">you@laptop  ~/code/api</text>
+      <text x="20" y="88" fill="#9be7b5">$</text>
+      <text x="36" y="88" fill="#f3f2eb">npm test</text>
+      <text x="20" y="111" fill="#9aa197">RUN  v2.3.1  /Users/you/code/api</text>
+      <text x="20" y="132" fill="#9be7b5">✓ session.test.ts</text>
+      <text x="20" y="153" fill="#9aa197">Tests  4 passed (4)</text>
+      <text x="20" y="176" fill="#6d756b">same PTY · scrollback · reconnect</text>
+    </g>
+    <text x="318" y="195" text-anchor="end" fill="#6d756b" font-family="ui-monospace, Menlo, monospace" font-size="8">browser viewer</text>
+  </g>
+
   <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
-    <text x="84" y="550" fill="#6D8378" font-size="13">github.com/tigerroarm/ttybeam</text>
-    <text x="1116" y="550" text-anchor="end" fill="#6D8378" font-size="13">ALL YOU NEED IS A TERMINAL.</text>
+    <text x="72" y="560" fill="#6d756b" font-size="12">github.com/tigerroarm/ttybeam</text>
+    <text x="1128" y="560" text-anchor="end" fill="#6d756b" font-size="12">READ-ONLY BY DEFAULT · SELF-HOSTABLE</text>
   </g>
-  <path d="M84 582h1032" stroke="#1D2A25"/>
+  <path d="M72 588h1056" stroke="#292d27"/>
 </svg>

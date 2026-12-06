@@ -179,8 +179,8 @@ func usage(command string) string {
 	if commandLabel == "" {
 		commandLabel = "ttybeam"
 	}
-	return fmt.Sprintf(`TTYBeam · 终端光束
-共享终端，不共享屏幕。
+	return fmt.Sprintf(`TTYBeam
+新开一个终端会话，生成可在另一台设备打开的链接。
 
 用法:
   ttybeam share [flags] [--] [命令 [参数...]]

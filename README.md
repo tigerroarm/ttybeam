@@ -1,92 +1,56 @@
-# TTYBeam · 终端光束
+# TTYBeam
+
+**The same terminal session, on another device.**
+
+TTYBeam starts a new terminal session, gives you an encrypted link, and lets you open that
+same PTY in a browser on another computer or phone. It does not capture your desktop.
+Links are read-only by default. `--writable` creates a separate link with input access.
+
+[Website](https://ttybeam.pages.dev) · [中文站点](https://ttybeam.pages.dev/zh/) ·
+[Quickstart](docs/quickstart.md) ·
+[Security](docs/security.md) · [Self-hosting](docs/self-hosting.md) · [中文](#简体中文)
 
 <p align="center">
-  <img src="site/public/brand/og.png" alt="TTYBeam — 共享终端，不共享屏幕。" width="100%">
+  <img src="site/public/brand/og.png" alt="TTYBeam — the same terminal, on another device" width="100%">
 </p>
 
 [![CI](https://github.com/tigerroarm/ttybeam/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tigerroarm/ttybeam/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![Wire protocol](https://img.shields.io/badge/wire%20protocol-v1-7cffb2.svg)](PROTOCOL.md)
+[![Wire protocol](https://img.shields.io/badge/wire%20protocol-v1-6fbf8b.svg)](PROTOCOL.md)
 
-> **共享终端，不共享屏幕。**<br>
-> **Share the terminal, not the screen.**
+## What it does
 
-**All you need is a terminal.**
+`ttybeam share` opens a new PTY on the host and prints a link. While the host keeps running,
+open that link in a browser on another device and you are in the same terminal session. The
+browser page receives terminal frames, decrypts them locally, and renders them with xterm.js.
 
-TTYBeam 用一条命令启动一个**新的**终端会话，把链接递给别人；对方用浏览器或手机查看，
-需要时再通过单独的协作链接输入。它共享的是终端字节，不是整块桌面。
+- A read-only link can only receive terminal output.
+- `ttybeam share --writable` creates a second link that can send input. Treat it as shell access.
+- A read-only session cannot be upgraded in place. Start a new session with `--writable`.
+- The host keeps the process and terminal size. A room supports one host and up to 8 viewers.
+- The default TTL is 30 minutes. The maximum is 2 hours.
 
-终端数据帧在 host 与 viewer 之间端到端加密，relay 只做房间、presence 和密文转发。
-这并不代表 relay 什么都看不到：房间 ID、连接时间、流量、认证哈希等元数据仍然可见。
+TTYBeam starts a new PTY. It does not attach to an existing shell, a tmux pane, or a Wave
+terminal block.
 
-[30 秒上手](#30-秒快速开始) · [安全模型](#安全模型) · [限制](#先读这些限制) · [文档](#文档导航) · [English](#english)
+## Install
 
-## 为什么做 TTYBeam
-
-临时找人看一条命令、排一个部署问题，常见的路径不是太重，就是太宽：
-
-- 屏幕共享会把桌面、通知、窗口标题和无关内容一起带出去；
-- 让对方直接 SSH 进来，往往要临时处理网络、账号和客户端；
-- 在手机上临时检查一个会话，终端客户端和软键盘体验未必顺手；
-- 贴日志会丢失交互上下文，也没办法让对方在同一个 PTY 里继续操作。
-
-TTYBeam 聚焦一个很窄的动作：**开一个新的终端会话，发链接，让对方只看或明确接管这个会话。**
-它不是通用远程运维平台，也不是 Wave Terminal 的官方功能。
-
-## 核心差异
-
-- **共享终端，不共享屏幕。** 不传桌面视频，不把通知和 GUI 内容发出去。
-- **默认只读。** `ttybeam share` 只生成输出链接；只有显式加 `--writable` 才会生成输入密钥和协作链接。
-- **浏览器即 viewer。** 对方不需要先装 SSH 客户端；手机浏览器也能打开只读现场，窄屏下提供输入法组合面板和快捷按键。
-- **窄数据面。** relay 不理解 ANSI、PTY 或命令内容，只转发 AES-256-GCM 密文和控制消息；可自托管到自己的 Cloudflare 账号。
-- **边界明确。** 只分享新启动的 PTY/命令，不挂接已有 shell；TUI 重连不承诺恢复完整内部状态。
-
-## 30 秒快速开始
-
-以下步骤从“已经安装”开始。Homebrew Tap 与 `v0.1.0` GitHub Release 已可用。
-
-```sh
-# 默认只读：启动一个新的 $SHELL 并打印分享链接
-ttybeam share
-```
-
-把终端打印的链接发给对方，或让对方扫描只读二维码。会话默认 30 分钟结束。
-需要远端输入时，另开一个协作会话：
-
-```sh
-# 高风险：协作链接等同于把当前 shell 的输入权限交给对方
-ttybeam share --writable
-```
-
-运行指定命令，而不是默认 `$SHELL`：
-
-```sh
-ttybeam share --ttl 45m --name "部署排障" -- bash -l
-```
-
-在 host 本地按 `Ctrl-]`、退出 shell，或等到 TTL 到期都会结束会话。`Ctrl-C` 会被转发给
-被分享的 shell，用于中断当前命令，不会结束分享。
-
-### 安装
-
-macOS 与 Linux 使用 Homebrew：
+Homebrew for macOS and Linux:
 
 ```sh
 brew install tigerroarm/tap/ttybeam
 ```
 
-若本机 Tap 尚未同步，先执行 `brew update` 再重试。
+If Homebrew cannot find the formula, run `brew update` and try again.
 
-curl 脚本会从最新 GitHub Release 下载对应的
-`ttybeam_<version>_<os>_<arch>.tar.gz` 和 `SHA256SUMS`，校验后安装到 `~/.local/bin`：
+The install script downloads the latest GitHub Release, verifies the archive against
+`SHA256SUMS`, and installs to `~/.local/bin`:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/tigerroarm/ttybeam/main/install.sh | sh
 ```
 
-当前 Release 为 `v0.1.0`。如果网络无法访问 GitHub，可以直接从源码构建。
-
-源码构建：
+Build from source:
 
 ```sh
 git clone https://github.com/tigerroarm/ttybeam.git
@@ -95,179 +59,147 @@ make build
 ./bin/ttybeam --version
 ```
 
-当前安装脚本覆盖 macOS/Linux 的 amd64、arm64。Windows 原生环境暂不支持，只能在 WSL 中运行。
+The current release is `v0.1.0`. Hosts must run macOS or Linux. Windows is supported through
+WSL only. The viewer needs a modern browser with WebSocket and WebCrypto support.
 
-## 它怎样工作
-
-```text
-┌──────────────── host ────────────────┐
-│ ttybeam CLI                          │
-│   ├─ 启动一个新的 PTY（不是已有 shell）│
-│   ├─ 本地终端照常显示                  │
-│   ├─ 内存 ring buffer（最近 2 MiB）    │
-│   └─ AES-256-GCM 密文帧                │
-└──────────────────┬───────────────────┘
-                   │ WSS
-                   ▼
-┌──────────── relay（可选自托管）────────┐
-│ Cloudflare Worker + Durable Object     │
-│ 房间 / auth hash / presence / TTL      │
-│ 转发密文，不解析终端内容                │
-└──────────────────┬───────────────────┘
-                   │ WSS
-                   ▼
-┌──────────── viewer（浏览器/手机）───────┐
-│ xterm.js                               │
-│ 解密输出、显示、可选加密输入             │
-└────────────────────────────────────────┘
-```
-
-host 先连接 relay，再启动 PTY。viewer 连上后收到当前 `meta` 和最多 2 MiB 的原始 PTY 回放，
-之后接收实时输出。只读链接没有输入密钥；协作链接额外包含 `in_secret`。
-
-## 安全模型
-
-- host 本地生成 `out_secret`；协作会话再生成独立的 `in_secret`。
-- 密钥放在链接的 `#` fragment 中。fragment 不会作为 HTTP 请求的一部分发给站点服务器；
-  viewer 读取后会立即用 `history.replaceState` 从地址栏移除，但页面 JavaScript、浏览器扩展、
-  截图、聊天记录和剪贴板仍可能看到完整链接。刷新页面必须重新打开原链接。
-- relay 收到的是 `out_secret` 的 SHA-256 哈希 `auth`，以及密文数据帧；它无法从哈希推导
-  `out_secret`，也无法解密终端内容。
-- 权限由 host 的密钥能力决定，不由 relay 判断。只读 viewer 不持有 `input_key`；host 会丢弃
-  无法用输入密钥验证的输入帧。
-- relay 为每次 viewer 连接分配临时 `viewer_id`；输入和输出帧带认证序号。host 拒绝重复、
-  倒退或未知身份的可写输入，突发事件按 viewer 定向回放，不再让所有已有 viewer 清屏重放。
-- 协作链接不是“允许控制”的礼貌提示，而是当前 shell 的写权限。shell 能读写的文件、环境和
-  凭据，协作方通常也能触达。
-- TTYBeam 不是沙箱，也不会对终端输出做脱敏。终端里打印出来的密码、token 和私有日志，
-  只读 viewer 同样能看到。
-
-完整的威胁模型和操作建议见 [docs/security.md](docs/security.md)。
-
-## 先读这些限制
-
-- **只分享新启动的 PTY 或命令。** 不能附着到已有进程、已有 shell，也不能直接接管 Wave
-  Terminal 中已经存在的 terminal block。可在新 PTY 里运行目标命令，但不会继承旧终端的内部状态。
-- **当前不是 Wave 原生插件。** TTYBeam 是独立项目，也是未来可能的插件候选；没有已经完成的
-  Wave 原生集成。
-- **TUI/全屏应用不保证完整恢复。** xterm.js 能重放大部分屏幕字节，但重连不能承诺恢复任意
-  TUI 的内部状态、未发送的按键或程序私有的界面数据。
-- **Windows 仅 WSL。** 原生 Windows 没有受支持的 host 运行方式。
-- **单 host、最多 8 个 viewer、默认 TTL 30 分钟，最大 2 小时。** viewer 不能改 host 的
-  PTY 尺寸；host 终端尺寸是唯一真相。
-- **relay 能看到元数据。** 应用层可见房间 ID、临时 viewer ID、连接时间、流量大小、auth
-  hash、角色和 presence；Cloudflare 还可能按平台策略处理网络与 trace 元数据。终端内容
-  不应出现在这些元数据里。
-- **不保证中国大陆可达。** `workers.dev` 可能被 DNS/TLS 干扰、被运营商或企业网络拦截，
-  也可能只有很高的跨境延迟。自托管或绑定自定义域名也不是大陆稳定可用的承诺，必须实测。
-- **没有 SLA。** 这是 `0.x` 开源项目，公共 relay 适合体验和低流量使用，不提供可用性承诺。
-
-## 和其他方案放在一起看
-
-下表只做粗粒度定位，不作逐项功能矩阵。除 TTYBeam 外的产品，其内部实现、默认安全策略和
-完整能力请以各自文档为准；这里不声称已经审计过它们。
-
-| 方案 | 典型定位 | 与 TTYBeam 的边界 |
-| --- | --- | --- |
-| [tmate](https://github.com/tmate-io/tmate) / [upterm](https://github.com/owenthereal/upterm) / [sshx](https://github.com/ekzhang/sshx) | 终端分享或远程协作 | 同为终端协作方向，但各产品的传输加密、默认权限、托管方式和客户端体验不同。TTYBeam 当前强调的是新 PTY、浏览器 viewer、默认只读和独立协作链接。 |
-| SSH / tmux | 长期远程登录、会话持久化 | SSH 解决受控远程访问，tmux 解决会话存活与复用。TTYBeam 是短时分享一个新 PTY，不替代持久会话，也不能挂接已有进程。 |
-| 屏幕共享 | 共享整块桌面或 GUI | TTYBeam 只共享终端字节；不能查看浏览器、编辑器或图形程序。终端流量通常比屏幕视频小，但网络是否可用仍取决于链路。 |
-| [Orca](https://orca.dev/) | 更完整的 agent 开发环境 | Orca 的公开定位更广，包含 agent 与终端工作流；TTYBeam 只负责把一个新 PTY 递给浏览器，不管理 agent、任务或工作区。这里只作设计参考。 |
-| [T3 Code](https://t3.codes/) | 面向编码 agent 的控制面 | T3 Code 的公开定位是更上层的 agent 控制产品；TTYBeam 是更底层的通用终端分享工具。未验证其具体内部实现，也不作功能优劣判断。 |
-
-如果你需要长期访问、细粒度角色、持久会话或完整的 GUI 协作，应选择更合适的成熟工具，
-而不是把 TTYBeam 当成万能远程桌面。
-
-## 常用命令与配置
+## Use
 
 ```sh
-# share 的别名
-ttybeam host
+# Start a new shell and print a read-only link.
+ttybeam share
 
-# 强制只读；默认就是只读
-ttybeam share --read-only
+# Start a new shell and print a read-only link plus a writable collaboration link.
+ttybeam share --writable
 
-# 自定义有效期和 relay 显示名称
-ttybeam share --ttl 1h --name "CI 排障机"
-
-# 不显示终端二维码
-ttybeam share --no-qr
-
-# 机器可读输出；stdout 只输出一行 JSON
-ttybeam share --json
-
-# 运行一条指定命令
-ttybeam share -- bash -lc 'npm test'
+# Run a specific command in the shared PTY.
+ttybeam share --ttl 45m --name "deploy debugging" -- bash -l
 ```
 
-CLI 支持：
+Send the link over a channel you trust. To end the session, press `Ctrl-]` on the host, exit the
+shared shell, or wait for the TTL to expire. `Ctrl-C` is sent to the shared shell and does not end
+the session.
 
-- `TTYBEAM_RELAY`：relay WebSocket 地址，也可用 `--relay` 覆盖。
-- `TTYBEAM_VIEWER`：viewer 站点基址；用于生成分享链接。当前没有 `--viewer` 参数。
+Useful options:
+
+| Option or variable | Purpose |
+| --- | --- |
+| `--relay <url>` | Relay WebSocket URL. Overrides `TTYBEAM_RELAY`. |
+| `--ttl <duration>` | Session lifetime, for example `30m`, `1800s`, or `45`. Default 30 minutes, maximum 2 hours. |
+| `--name <name>` | Name shown in relay presence. |
+| `--read-only` | Force a read-only session. This is the default. |
+| `--writable` | Create a separate writable collaboration link. High risk. |
+| `--no-qr` | Do not print the read-only QR code. |
+| `--json` | Print one line of machine-readable JSON to stdout. |
+| `TTYBEAM_RELAY` | Default relay WebSocket URL. |
+| `TTYBEAM_VIEWER` | Viewer base URL used when generating links. There is no `--viewer` flag. |
+
+## Security
+
+Terminal frames are encrypted between the host and the viewer with AES-256-GCM. HKDF-SHA256
+derives separate output and input keys. The relay forwards ciphertext and control messages; it
+does not receive the terminal keys.
+
+- The secret is carried in the URL fragment (`#...`). Browsers do not send the fragment in the
+  HTTP request. The viewer removes it from the address bar after loading, so a refresh requires
+  the original link.
+- The relay can still see the room ID, auth hash, host and viewer names, connection times,
+  traffic volume, frame counts, and temporary viewer IDs. It can drop frames, delay messages, or
+  refuse service.
+- The full link is a bearer credential. Anyone with a read-only link can watch; anyone with a
+  writable link can type. There are no accounts, roles, or per-viewer revocation. End the whole
+  session to revoke access.
+- A writable link gives the recipient the same input access as the current shell. It can run
+  commands, read files the shell can read, and reach credentials the shell can reach.
+- A read-only link still shows everything the terminal prints, including tokens, passwords, and
+  private logs.
+- A compromised host, browser, browser extension, or link recipient is outside the protocol's
+  protection. The project has not had a third-party security audit and has no security SLA.
+
+Read [docs/security.md](docs/security.md) for the threat model and implementation details.
+
+## Relay options
+
+The viewer is a static page. The relay is a Cloudflare Worker with a Durable Object.
+
+**Public relay.** The default `workers.dev` endpoint requires no setup. It has no SLA, and it may
+be blocked or slow in mainland China.
+
+**Self-hosted relay.** Deploy the relay and viewer to your own Cloudflare account, then point the
+host and viewer page at the same relay URL:
 
 ```sh
-TTYBEAM_RELAY=wss://relay.example.com/ws \
-TTYBEAM_VIEWER=https://viewer.example.com \
+export TTYBEAM_RELAY="wss://relay.example.com/ws"
+export TTYBEAM_VIEWER="https://viewer.example.com"
 ttybeam share
 ```
 
-自托管时还要让 viewer 的 `site/public/config.js` 指向同一个 relay。步骤见
-[docs/self-hosting.md](docs/self-hosting.md)。
+The viewer also needs `window.TTYBEAM_RELAY` in `site/public/config.js` set to the same relay.
+See [docs/self-hosting.md](docs/self-hosting.md).
 
-## 文档导航
+**Private network / Tailscale.** You can run the relay on a machine reachable over Tailscale, or
+put it behind Cloudflare Tunnel or a private reverse proxy. Use a trusted TLS endpoint and point
+both the host and viewer page at it. Tailscale is a deployment option today; there is no built-in
+Tailscale switch. See the
+[Tailscale setup](docs/self-hosting.md#51-通过-tailscale-访问私有-relay).
 
-| 文档 | 内容 |
+The public relay is best for quick sessions and low traffic. It does not provide a mainland China
+availability guarantee, and a custom domain or self-hosted relay does not create one.
+
+## Limits
+
+- One host and at most 8 viewers per room.
+- Default TTL 30 minutes, maximum 2 hours. The TTL cannot be extended.
+- The host owns the PTY size. Viewers cannot resize it.
+- TUI and alternate-screen apps may not recover fully after a reconnect. TTYBeam replays raw PTY
+  bytes; it does not restore application-private state.
+- No accounts, roles, command approval, audit trail, or per-viewer removal.
+- No persistent terminal session. When the host exits, the room closes.
+- Native Windows is not supported. Use WSL.
+- TTYBeam is an independent project. It is not a Wave Terminal plugin and is not affiliated with
+  Wave.
+
+## Documentation
+
+| Document | Contents |
 | --- | --- |
-| [快速开始](docs/quickstart.md) | 安装、首次分享、手机使用、弱网与故障排查 |
-| [安全说明](docs/security.md) | 威胁模型、密钥流转、fragment、relay 元数据、可写风险 |
-| [自托管](docs/self-hosting.md) | Cloudflare Workers/DO relay、viewer 站点、自定义域、免费额度 |
-| [FAQ](docs/faq.md) | 常见误解、限制、中文输入、移动端与大陆网络 |
-| [Wave Terminal](docs/wave.md) | 致谢、当前关系、为什么不能接管已有 block、未来集成前提 |
-| [协议](PROTOCOL.md) | v1 wire protocol、房间规则、加密帧与重连回放 |
+| [Quickstart](docs/quickstart.md) | Install, first share, phone use, weak networks, troubleshooting |
+| [Security](docs/security.md) | Key flow, URL fragments, relay metadata, writable-link risk, threat model |
+| [Self-hosting](docs/self-hosting.md) | Cloudflare Workers/DO relay, viewer deployment, custom domains |
+| [FAQ](docs/faq.md) | Common questions and limits |
+| [Wave Terminal](docs/wave.md) | Design inspiration and why TTYBeam cannot attach to an existing Wave block |
+| [Protocol](PROTOCOL.md) | v1 wire protocol, room rules, encrypted frames, reconnect behavior |
 
-安全漏洞报告方式见 [SECURITY.md](SECURITY.md)。
+Report vulnerabilities privately through
+[GitHub Security Advisories](https://github.com/tigerroarm/ttybeam/security/advisories/new).
 
-## 开发与测试
+## Development
 
-CLI 目标 Go 版本见 `go.mod`（当前 Go 1.26，并要求已修复安全问题的 1.26.11+）。viewer 和 relay
-需要 Node.js 22；relay 明确要求
-Node.js `>=22.12`。
+The CLI uses Go 1.26.11 or newer. The site and relay use Node.js 22; the relay requires Node.js
+22.12 or newer.
 
 ```sh
-# CLI
 go test ./...
 go vet ./...
 go build -trimpath -o bin/ttybeam ./cmd/ttybeam
 
-# site + viewer
 cd site
 npm ci
 npm run check
 npm run build
 
-# relay
 cd ../relay
 npm ci
 npm run check
 ```
 
-真实 PTY 行为还需要手动验证，单测不能代替浏览器与 relay 的联合调试。自托管和本地开发步骤
-见 [docs/self-hosting.md](docs/self-hosting.md)。
+Real PTY behavior still needs a browser and relay end-to-end test. Unit tests do not replace that.
 
-## 贡献
+## Wave Terminal
 
-欢迎先开 issue 描述具体场景，再提交范围清楚的 PR。涉及协议、加密或权限边界的改动，请先讨论。
-不要提交真实协作链接、secret、终端输出、`.env` 或构建产物。
-
-- 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md)
-- 行为准则：[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
-- 私密安全报告：[GitHub Security Advisories](https://github.com/tigerroarm/ttybeam/security/advisories/new)
-
-## 致谢
-
-感谢 **Wave Terminal** 团队和 [wavetermdev/waveterm](https://github.com/wavetermdev/waveterm)。
-TTYBeam 对 block、PTY、RPC 与终端事件的思考受到 Wave 启发，并沿用了“把窄数据面做好”的
-工程取舍。TTYBeam 不是 Wave 官方项目、官方插件或 Wave 团队背书的产品。
+TTYBeam's handling of blocks, PTYs, RPC, and terminal events was inspired by
+[Wave Terminal](https://github.com/wavetermdev/waveterm). TTYBeam is an independent open-source
+project. It is not an official Wave plugin, and the Wave team does not endorse it. See
+[docs/wave.md](docs/wave.md).
 
 ## License
 
@@ -275,15 +207,47 @@ TTYBeam 对 block、PTY、RPC 与终端事件的思考受到 Wave 启发，并�
 
 ---
 
-## English
+## 简体中文
 
-TTYBeam is a small, self-hostable terminal-sharing tool. Run `ttybeam share`, send the
-link, and another person can watch in a browser; `--writable` creates a separate
-collaboration link with input access.
+TTYBeam 做一件事：新开一个终端会话，生成一条带密钥的链接。发起分享的电脑保持运行时，你可以在
+另一台电脑或手机上用浏览器打开同一个 PTY。它不采集桌面画面。
 
-It shares a **newly started PTY**, not your existing shell or your screen. Terminal
-data is end-to-end encrypted with AES-256-GCM; the relay still sees room, auth-hash,
-timing and traffic metadata. It supports one host, up to 8 viewers, a 30-minute
-default TTL (2-hour maximum), and macOS/Linux/WSL hosts only. There is no mainland
-China availability guarantee and no SLA. Start with [docs/quickstart.md](docs/quickstart.md)
-or read [docs/security.md](docs/security.md).
+- 默认只读。只读链接只能看。需要输入时，重新运行 `ttybeam share --writable`，生成新的协作
+  链接；这条链接等同于把当前 shell 的输入权限交给对方。
+- 终端帧使用 AES-256-GCM 加密，输出和输入密钥由 HKDF-SHA256 分开派生。密钥放在 URL 的
+  `#` 片段里，relay 不会收到；relay 仍能看到房间、连接时间、流量和 auth 等元数据。
+- 可以自托管 relay，也可以把它放到 Tailscale 可达的私有网络里。Tailscale 是部署方式，
+  目前没有内置开关。步骤见
+  [Tailscale 部署说明](docs/self-hosting.md#51-通过-tailscale-访问私有-relay)。
+- 公共 relay 没有 SLA，`workers.dev` 在中国大陆可能被阻断或很慢。
+- 只分享新开的 PTY，不能接入已有 shell、tmux pane 或 Wave terminal block。
+- 项目没有第三方安全审计，也没有安全 SLA。发起分享的电脑、浏览器或链接接收者被攻破时，
+  会话仍可能泄露。
+
+安装：
+
+```sh
+brew install tigerroarm/tap/ttybeam
+```
+
+开始一个只读会话：
+
+```sh
+ttybeam share
+```
+
+需要远端输入时：
+
+```sh
+ttybeam share --writable
+```
+
+把链接发给确实需要访问的人。结束后在发起分享的电脑上按 `Ctrl-]`，或者退出被分享的 shell。
+
+更多说明：
+
+- [快速开始](docs/quickstart.md)
+- [安全说明](docs/security.md)
+- [自托管](docs/self-hosting.md)
+- [常见问题](docs/faq.md)
+- [TTYBeam 与 Wave Terminal](docs/wave.md)
