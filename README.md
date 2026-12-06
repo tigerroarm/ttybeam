@@ -43,7 +43,7 @@ TTYBeam 聚焦一个很窄的动作：**开一个新的终端会话，发链接�
 
 ## 30 秒快速开始
 
-以下步骤从“已经安装”开始。安装本身取决于 Tap 或 GitHub Release 的当前发布状态。
+以下步骤从“已经安装”开始。Homebrew Tap 与 `v0.1.0` GitHub Release 已可用。
 
 ```sh
 # 默认只读：启动一个新的 $SHELL 并打印分享链接
@@ -69,24 +69,22 @@ ttybeam share --ttl 45m --name "部署排障" -- bash -l
 
 ### 安装
 
-官网当前主推 Homebrew：
+macOS 与 Linux 使用 Homebrew：
 
 ```sh
 brew install tigerroarm/tap/ttybeam
 ```
 
-Tap 是否已经可用、是否已有对应版本，以仓库和 Tap 的实际状态为准。若命令暂时返回
-“找不到 formula”，用下面的兜底方式，不要把安装失败误判成 CLI 故障。
+若本机 Tap 尚未同步，先执行 `brew update` 再重试。
 
-curl 脚本会从 GitHub Releases 下载对应的 `ttybeam_<version>_<os>_<arch>.tar.gz` 和
-`SHA256SUMS`，校验后安装到 `~/.local/bin`：
+curl 脚本会从最新 GitHub Release 下载对应的
+`ttybeam_<version>_<os>_<arch>.tar.gz` 和 `SHA256SUMS`，校验后安装到 `~/.local/bin`：
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/tigerroarm/ttybeam/main/install.sh | sh
 ```
 
-这条命令需要 `v0.1.0` 或 `latest` GitHub Release 已经存在，并且包含当前平台归档。
-仓库中的 CLI 版本是 `0.1.0`；如果 Releases 没有可下载资产，脚本会失败，请直接源码构建。
+当前 Release 为 `v0.1.0`。如果网络无法访问 GitHub，可以直接从源码构建。
 
 源码构建：
 

@@ -35,9 +35,15 @@ need tar
 
 version="${TTYBEAM_VERSION:-}"
 if [ -z "$version" ]; then
-  version="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" \
-    | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"v\{0,1\}\([^"]*\)".*/\1/p' \
+  version="$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
+    "https://github.com/${REPO}/releases/latest" 2>/dev/null \
+    | sed -n 's#.*/releases/tag/v\{0,1\}\([^/?#]*\).*#\1#p' \
     | sed -n '1p')"
+  if [ -z "$version" ]; then
+    version="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" \
+      | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"v\{0,1\}\([^"]*\)".*/\1/p' \
+      | sed -n '1p')"
+  fi
 fi
 [ -n "$version" ] || die "无法确定最新版本；可设置 TTYBEAM_VERSION=0.1.0"
 

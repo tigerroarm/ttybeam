@@ -17,14 +17,14 @@
 
 ### Homebrew
 
-官网当前主推：
+macOS 与 Linux 使用：
 
 ```sh
 brew install tigerroarm/tap/ttybeam
 ```
 
-Tap 和对应版本是否已经发布，请以仓库、Tap 和 Releases 的当前状态为准。如果命令提示找不到
-formula，使用下面的 Release 脚本或源码构建，不要把安装问题当成 CLI 问题。
+当前 Tap 已提供 `v0.1.0`。如果命令提示找不到 formula，先执行 `brew update` 再重试；
+仍失败时使用下面的 Release 脚本或源码构建。
 
 验证：
 
@@ -51,9 +51,8 @@ curl -fsSL https://raw.githubusercontent.com/tigerroarm/ttybeam/main/install.sh 
 3. 下载 `SHA256SUMS` 并校验归档；
 4. 安装到 `${HOME}/.local/bin/ttybeam`。
 
-这条路径要求 `v0.1.0` 或 `latest` Release 已经有可下载资产。仓库中的 CLI 版本是 `0.1.0`，
-但文档不保证此刻发布已经完成；如果脚本报“无法确定最新版本”或下载 404，请等 Release 发布
-后再试，或直接源码构建。
+当前最新 Release 是 `v0.1.0`。如果脚本报网络错误或下载 404，请检查 GitHub 可达性，
+或直接源码构建。
 
 需要固定版本时，可以先下载脚本再执行，避免把版本变量只传给 `curl`：
 
@@ -211,12 +210,12 @@ viewer 断线后会按退避间隔尝试重连；重连时 host 会重新发送 
 
 ### `brew install` 找不到 formula
 
-Tap 可能尚未发布或尚未同步。改用 Release 安装脚本或源码构建。
+先执行 `brew update` 再重试；Tap 已提供 `v0.1.0`。仍失败时改用 Release 安装脚本或源码构建。
 
 ### curl 脚本失败
 
-检查是否已有 `v0.1.0` 或 `latest` Release，以及对应平台归档和 `SHA256SUMS`。Release 尚未
-发布时，脚本无法凭空下载二进制。
+确认能访问 GitHub，并检查 `v0.1.0` Release 中是否有当前平台的归档和 `SHA256SUMS`。
+如果 GitHub 被网络策略阻断，请改用源码构建。
 
 ### `连接 relay 失败`
 

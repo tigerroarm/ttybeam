@@ -216,7 +216,7 @@ TTYBeam 没有中国大陆 SLA。
 
 ### `brew install` 找不到 formula 怎么办？
 
-Tap 可能尚未发布或尚未同步。先确认 Releases/Tap 当前状态，再改用 curl 脚本或源码构建：
+先执行 `brew update` 再重试；Tap 已提供 `v0.1.0`。仍失败时改用 curl 脚本或源码构建：
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/tigerroarm/ttybeam/main/install.sh | sh
@@ -232,9 +232,8 @@ make build
 
 ### curl 安装为什么失败？
 
-脚本要求 GitHub Release 已经有 `v0.1.0` 或 latest 版本，并且存在当前平台的
-`ttybeam_<version>_<os>_<arch>.tar.gz` 与 `SHA256SUMS`。仓库中的 CLI 版本是 `0.1.0`，
-但文档不保证此刻发布已经完成。没有 release 时脚本会报“无法确定最新版本”或下载失败。
+脚本会从最新 Release 下载当前平台的 `ttybeam_<version>_<os>_<arch>.tar.gz` 与
+`SHA256SUMS`。如果无法访问 GitHub、被代理拦截或归档缺失，脚本会报错；此时可以改用源码构建。
 
 ### 可以自托管吗？
 
