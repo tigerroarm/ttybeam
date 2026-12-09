@@ -1,0 +1,355 @@
+:root {
+  color-scheme: dark;
+  --bg: #070a08;
+  --panel: #0c110e;
+  --panel-raised: #101712;
+  --text: #e6eee9;
+  --muted: #91a398;
+  --green: #8ff0b6;
+  --green-soft: #b9f8ce;
+  --line: rgba(174, 231, 196, 0.14);
+  --code: #090f0b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(circle at 80% 0%, rgba(86, 218, 137, 0.08), transparent 32rem),
+    var(--bg);
+  color: var(--text);
+  font-family:
+    "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--green-soft);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  color: #ddffe8;
+}
+
+.docs-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  min-height: 66px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 0 28px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(7, 10, 8, 0.9);
+  backdrop-filter: blur(18px);
+}
+
+.docs-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.docs-header-nav {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  font-size: 13px;
+}
+
+.docs-header-nav a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.docs-header-nav a:hover,
+.docs-language {
+  color: var(--green) !important;
+}
+
+.docs-layout {
+  display: grid;
+  max-width: 1280px;
+  min-height: calc(100vh - 66px);
+  margin: 0 auto;
+  grid-template-columns: 240px minmax(0, 860px);
+  gap: 58px;
+  padding: 52px 32px 90px;
+}
+
+.docs-sidebar {
+  align-self: start;
+  position: sticky;
+  top: 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 18px 0;
+}
+
+.docs-sidebar p {
+  margin: 0 0 14px;
+  color: var(--green);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.docs-sidebar a {
+  padding: 8px 12px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.docs-sidebar a:hover {
+  background: rgba(143, 240, 182, 0.06);
+  color: var(--text);
+}
+
+.docs-sidebar a[aria-current="page"] {
+  background: rgba(143, 240, 182, 0.1);
+  color: var(--green);
+}
+
+.docs-sidebar .docs-github {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding-top: 18px;
+  color: var(--text);
+}
+
+.docs-main {
+  min-width: 0;
+}
+
+.docs-content {
+  max-width: 820px;
+  overflow-wrap: anywhere;
+}
+
+.docs-content > :first-child {
+  margin-top: 0;
+}
+
+.docs-content h1,
+.docs-content h2,
+.docs-content h3,
+.docs-content h4 {
+  color: #f3faf5;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.docs-content h1 {
+  margin: 0 0 28px;
+  font-size: clamp(2rem, 4vw, 3.35rem);
+}
+
+.docs-content h2 {
+  margin: 52px 0 18px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+  font-size: clamp(1.35rem, 2.4vw, 1.9rem);
+}
+
+.docs-content h3 {
+  margin: 34px 0 12px;
+  font-size: 1.18rem;
+}
+
+.docs-content h4 {
+  margin: 28px 0 10px;
+  font-size: 1rem;
+}
+
+.docs-content p,
+.docs-content li {
+  color: #cbd8d0;
+  font-size: 15.5px;
+}
+
+.docs-content li + li {
+  margin-top: 7px;
+}
+
+.docs-content hr {
+  margin: 36px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.docs-content blockquote {
+  margin: 24px 0;
+  padding: 12px 18px;
+  border-left: 3px solid var(--green);
+  background: rgba(143, 240, 182, 0.055);
+  color: var(--muted);
+}
+
+.docs-content code {
+  border: 1px solid rgba(143, 240, 182, 0.12);
+  border-radius: 5px;
+  background: rgba(143, 240, 182, 0.055);
+  padding: 0.12em 0.36em;
+  color: var(--green-soft);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.88em;
+}
+
+.docs-content pre {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 20px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--code);
+  padding: 18px 20px;
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.025);
+}
+
+.docs-content pre code {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: #d6e5db;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.docs-content table {
+  display: block;
+  overflow-x: auto;
+  width: 100%;
+  margin: 24px 0;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.docs-content th,
+.docs-content td {
+  border: 1px solid var(--line);
+  padding: 9px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.docs-content th {
+  background: var(--panel-raised);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.docs-content td {
+  color: #bed0c4;
+}
+
+.docs-content img {
+  max-width: 100%;
+  height: auto;
+}
+
+.docs-footer {
+  display: flex;
+  max-width: 1280px;
+  margin: 0 auto;
+  gap: 20px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24px 32px 36px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.docs-footer a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+@media (max-width: 900px) {
+  .docs-layout {
+    grid-template-columns: 1fr;
+    gap: 18px;
+    padding-top: 32px;
+  }
+
+  .docs-sidebar {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0 0 20px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .docs-sidebar p,
+  .docs-sidebar .docs-github {
+    grid-column: 1 / -1;
+  }
+
+  .docs-sidebar .docs-github {
+    margin-top: 8px;
+    padding-top: 10px;
+  }
+}
+
+@media (max-width: 620px) {
+  .docs-header {
+    min-height: 58px;
+    padding: 0 16px;
+  }
+
+  .docs-header-nav {
+    gap: 14px;
+  }
+
+  .docs-header-nav a:nth-child(2),
+  .docs-header-nav a:nth-child(3) {
+    display: none;
+  }
+
+  .docs-layout {
+    padding: 26px 16px 64px;
+  }
+
+  .docs-content h1 {
+    font-size: 2rem;
+  }
+
+  .docs-content h2 {
+    margin-top: 38px;
+  }
+
+  .docs-content p,
+  .docs-content li {
+    font-size: 15px;
+  }
+
+  .docs-footer {
+    flex-direction: column;
+    align-items: flex-start;
+    padding-inline: 16px;
+  }
+}

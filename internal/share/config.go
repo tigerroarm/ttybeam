@@ -21,6 +21,17 @@ type Config struct {
 	Command   []string
 }
 
+type WaveConfig struct {
+	WorkspaceID  string
+	Exclude      []string
+	SnapshotSize int64
+}
+
+type WaveJoinConfig struct {
+	URL   string
+	Split string
+}
+
 func (c *Config) Normalize() error {
 	if c.RelayURL == "" {
 		c.RelayURL = relay.DefaultURL
@@ -32,10 +43,10 @@ func (c *Config) Normalize() error {
 		c.TTL = protocol.DefaultTTLSeconds * time.Second
 	}
 	if c.TTL < time.Second || c.TTL > protocol.MaxTTLSeconds*time.Second {
-		return fmt.Errorf("TTL 必须在 1 秒到 2 小时之间")
+		return localizedError("TTL must be between 1 second and 2 hours", "TTL 必须在 1 秒到 2 小时之间")
 	}
 	if c.Name == "" {
-		c.Name = "TTYBeam 主机"
+		c.Name = "TTYBeam host"
 	}
 	return nil
 }
@@ -45,5 +56,8 @@ type ExitError struct {
 }
 
 func (e *ExitError) Error() string {
-	return fmt.Sprintf("终端会话以状态 %d 结束", e.Code)
+	return text(
+		fmt.Sprintf("terminal session ended with status %d", e.Code),
+		fmt.Sprintf("终端会话以状态 %d 结束", e.Code),
+	)
 }

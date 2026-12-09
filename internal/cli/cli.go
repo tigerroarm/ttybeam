@@ -18,7 +18,7 @@ import (
 	"github.com/tigerroarm/ttybeam/internal/share"
 )
 
-var Version = "0.1.0"
+var Version = "0.2.0"
 
 type action int
 
@@ -28,10 +28,22 @@ const (
 	actionVersion
 )
 
+type runMode int
+
+const (
+	modeShare runMode = iota
+	modeWaveShare
+	modeWaveJoin
+)
+
 type parsedArgs struct {
 	cfg         share.Config
+	wave        share.WaveConfig
+	join        share.WaveJoinConfig
 	action      action
 	commandName string
+	mode        runMode
+	language    string
 }
 
 func Run(args []string, stdout, stderr io.Writer) int {
@@ -39,13 +51,13 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	parsed, err := parseArgs(args, getenv, defaultHostName())
 	if err != nil {
 		fmt.Fprintf(stderr, "ttybeam: %v\n\n", err)
-		fmt.Fprint(stderr, usage(parsed.commandName))
+		fmt.Fprint(stderr, usage(parsed.language))
 		return 2
 	}
 
 	switch parsed.action {
 	case actionHelp:
-		fmt.Fprint(stdout, usage(parsed.commandName))
+		fmt.Fprint(stdout, usage(parsed.language))
 		return 0
 	case actionVersion:
 		fmt.Fprintf(stdout, "TTYBeam %s\n", Version)
@@ -55,7 +67,22 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 
-	err = share.Run(ctx, parsed.cfg)
+	switch parsed.mode {
+	case modeWaveShare:
+		err = share.RunWave(ctx, parsed.cfg, parsed.wave, share.Streams{
+			In:  os.Stdin,
+			Out: os.Stdout,
+			Err: stderr,
+		})
+	case modeWaveJoin:
+		err = share.RunWaveJoin(ctx, parsed.join, share.Streams{
+			In:  os.Stdin,
+			Out: os.Stdout,
+			Err: stderr,
+		})
+	default:
+		err = share.Run(ctx, parsed.cfg)
+	}
 	if err == nil {
 		return 0
 	}
@@ -71,7 +98,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 }
 
 func parseArgs(args []string, getenv func(string) string, hostName string) (parsedArgs, error) {
-	result := parsedArgs{commandName: "ttybeam"}
+	result := parsedArgs{commandName: "ttybeam", language: languageFromEnv(getenv)}
 	if len(args) > 0 {
 		switch args[0] {
 		case "help", "-h", "--help":
@@ -80,12 +107,18 @@ func parseArgs(args []string, getenv func(string) string, hostName string) (pars
 		case "version", "-v", "--version":
 			result.action = actionVersion
 			return result, nil
+		case "wave":
+			return parseWaveArgs(args[1:], getenv, hostName)
 		case "share", "host":
 			result.commandName = args[0]
 			args = args[1:]
 		}
 	}
+	return parseShareArgs(result, args, getenv, hostName)
+}
 
+func parseShareArgs(result parsedArgs, args []string, getenv func(string) string, hostName string) (parsedArgs, error) {
+	lang := result.language
 	relayBase := getenv("TTYBEAM_RELAY")
 	if relayBase == "" {
 		relayBase = relay.DefaultURL
@@ -100,6 +133,7 @@ func parseArgs(args []string, getenv func(string) string, hostName string) (pars
 		ViewerURL: viewerBase,
 		TTL:       protocol.DefaultTTLSeconds * time.Second,
 		Name:      hostName,
+		Writable:  true,
 	}
 
 	var (
@@ -110,29 +144,30 @@ func parseArgs(args []string, getenv func(string) string, hostName string) (pars
 	)
 	fs := flag.NewFlagSet("ttybeam "+result.commandName, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	fs.StringVar(&cfg.RelayURL, "relay", cfg.RelayURL, "relay WebSocket 地址")
-	fs.Var(&ttlValue{target: &cfg.TTL}, "ttl", "会话有效期（30m、1800s 或秒数，最大 2h）")
-	fs.StringVar(&cfg.Name, "name", cfg.Name, "relay 中显示的主机名称")
-	fs.BoolVar(&readOnlyFlag, "read-only", false, "只读模式（默认；不可与 --writable 同用）")
-	fs.BoolVar(&writableFlag, "writable", false, "生成可输入协作链接；等同于交出当前 shell 权限")
-	fs.BoolVar(&noQRFlag, "no-qr", false, "不显示终端二维码")
-	fs.BoolVar(&jsonFlag, "json", false, "向 stdout 输出单行机器可读 JSON")
+	fs.StringVar(&cfg.RelayURL, "relay", cfg.RelayURL, tr(lang, "relay WebSocket URL", "中继 WebSocket 地址"))
+	fs.Var(&ttlValue{target: &cfg.TTL, language: lang}, "ttl",
+		tr(lang, "share lifetime (30m, 1800s, or seconds; max 2h)", "会话有效期（30m、1800s 或秒数，最大 2h）"))
+	fs.StringVar(&cfg.Name, "name", cfg.Name, tr(lang, "host name shown by the relay", "中继里显示的主机名称"))
+	fs.BoolVar(&readOnlyFlag, "read-only", false, tr(lang, "watch only; block remote input", "只看终端，不开放远程输入"))
+	fs.BoolVar(&writableFlag, "writable", false, tr(lang, "allow remote control (default)", "允许远程操作工作区（默认）"))
+	fs.BoolVar(&noQRFlag, "no-qr", false, tr(lang, "do not print a QR code", "不显示终端二维码"))
+	fs.BoolVar(&jsonFlag, "json", false, tr(lang, "print one machine-readable JSON line to stdout", "向 stdout 输出单行机器可读 JSON"))
 
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			result.action = actionHelp
 			return result, nil
 		}
-		return result, err
+		return result, localizeFlagError(err, lang)
 	}
 	if readOnlyFlag && writableFlag {
-		return result, fmt.Errorf("--read-only 与 --writable 不能同时使用")
+		return result, fmt.Errorf("%s", tr(lang, "--read-only and --writable cannot be used together", "--read-only 与 --writable 不能同时使用"))
 	}
 	if cfg.TTL < time.Second || cfg.TTL > protocol.MaxTTLSeconds*time.Second {
-		return result, fmt.Errorf("--ttl 必须在 1 秒到 2 小时之间")
+		return result, fmt.Errorf("%s", tr(lang, "--ttl must be between 1 second and 2 hours", "--ttl 必须在 1 秒到 2 小时之间"))
 	}
 
-	cfg.Writable = writableFlag && !readOnlyFlag
+	cfg.Writable = !readOnlyFlag || writableFlag
 	cfg.NoQR = noQRFlag
 	cfg.JSON = jsonFlag
 	cfg.Command = append([]string(nil), fs.Args()...)
@@ -140,8 +175,166 @@ func parseArgs(args []string, getenv func(string) string, hostName string) (pars
 	return result, nil
 }
 
+func parseWaveArgs(args []string, getenv func(string) string, hostName string) (parsedArgs, error) {
+	result := parsedArgs{commandName: "wave", mode: modeWaveShare, language: languageFromEnv(getenv)}
+	if len(args) == 0 {
+		return parseWaveShareArgs(result, nil, getenv, hostName)
+	}
+	switch args[0] {
+	case "help", "-h", "--help":
+		result.action = actionHelp
+		return result, nil
+	case "share", "host":
+		result.commandName = "wave share"
+		return parseWaveShareArgs(result, args[1:], getenv, hostName)
+	case "join":
+		result.commandName = "wave join"
+		result.mode = modeWaveJoin
+		return parseWaveJoinArgs(result, args[1:], getenv, hostName)
+	}
+	if strings.HasPrefix(args[0], "-") {
+		return parseWaveShareArgs(result, args, getenv, hostName)
+	}
+	return result, fmt.Errorf(tr(result.language,
+		"unknown wave subcommand %q; use share or join",
+		"未知的 wave 子命令 %q；可用 share 或 join"), args[0])
+}
+
+func parseWaveShareArgs(result parsedArgs, args []string, getenv func(string) string, hostName string) (parsedArgs, error) {
+	result.mode = modeWaveShare
+	lang := result.language
+	relayBase := getenv("TTYBEAM_RELAY")
+	if relayBase == "" {
+		relayBase = relay.DefaultURL
+	}
+	viewerBase := getenv("TTYBEAM_VIEWER")
+	if viewerBase == "" {
+		viewerBase = protocol.DefaultViewerBase
+	}
+
+	cfg := share.Config{
+		RelayURL:  relayBase,
+		ViewerURL: viewerBase,
+		TTL:       protocol.DefaultTTLSeconds * time.Second,
+		Name:      hostName,
+		Writable:  true,
+	}
+	var (
+		writableFlag bool
+		readOnlyFlag bool
+		noQRFlag     bool
+		jsonFlag     bool
+		excludes     = stringListValue{language: lang}
+	)
+	fs := flag.NewFlagSet("ttybeam wave share", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	fs.StringVar(&cfg.RelayURL, "relay", cfg.RelayURL, tr(lang, "relay WebSocket URL", "中继 WebSocket 地址"))
+	fs.Var(&ttlValue{target: &cfg.TTL, language: lang}, "ttl",
+		tr(lang, "share lifetime (30m, 1800s, or seconds; max 2h)", "会话有效期（30m、1800s 或秒数，最大 2h）"))
+	fs.StringVar(&cfg.Name, "name", cfg.Name, tr(lang, "host name shown by the relay", "中继里显示的主机名称"))
+	fs.StringVar(&result.wave.WorkspaceID, "workspace", "",
+		tr(lang, "Wave workspace ID; defaults to WAVETERM_WORKSPACEID", "Wave 工作区 ID；默认取 WAVETERM_WORKSPACEID"))
+	fs.Var(&excludes, "exclude",
+		tr(lang, "Wave pane ID to leave out; may be repeated", "不参与分享的 Wave 面板 ID；可以重复"))
+	fs.Int64Var(&result.wave.SnapshotSize, "snapshot-size", 0,
+		tr(lang, "initial replay limit per pane, in bytes", "每个面板的初始回放上限，单位字节"))
+	fs.BoolVar(&readOnlyFlag, "read-only", false, tr(lang, "watch only; block remote input", "只看终端，不开放远程输入"))
+	fs.BoolVar(&writableFlag, "writable", false, tr(lang, "allow remote control (default)", "允许远程操作工作区（默认）"))
+	fs.BoolVar(&noQRFlag, "no-qr", false, tr(lang, "do not print a share QR code", "不显示分享链接二维码"))
+	fs.BoolVar(&jsonFlag, "json", false, tr(lang, "print one machine-readable JSON line to stdout", "向 stdout 输出单行机器可读 JSON"))
+
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			result.action = actionHelp
+			return result, nil
+		}
+		return result, localizeFlagError(err, lang)
+	}
+	if fs.NArg() != 0 {
+		return result, fmt.Errorf("%s", tr(lang,
+			"wave share does not accept a command; it attaches the terminals in the current Wave workspace",
+			"wave share 不接受启动命令；它会接入当前 Wave 工作区里的终端"))
+	}
+	if readOnlyFlag && writableFlag {
+		return result, fmt.Errorf("%s", tr(lang, "--read-only and --writable cannot be used together", "--read-only 与 --writable 不能同时使用"))
+	}
+	if cfg.TTL < time.Second || cfg.TTL > protocol.MaxTTLSeconds*time.Second {
+		return result, fmt.Errorf("%s", tr(lang, "--ttl must be between 1 second and 2 hours", "--ttl 必须在 1 秒到 2 小时之间"))
+	}
+	if result.wave.SnapshotSize < 0 {
+		return result, fmt.Errorf("%s", tr(lang, "--snapshot-size cannot be negative", "--snapshot-size 不能小于 0"))
+	}
+
+	cfg.Writable = !readOnlyFlag || writableFlag
+	cfg.NoQR = noQRFlag
+	cfg.JSON = jsonFlag
+	result.cfg = cfg
+	result.wave.Exclude = append([]string(nil), excludes.values...)
+	return result, nil
+}
+
+func parseWaveJoinArgs(result parsedArgs, args []string, getenv func(string) string, hostName string) (parsedArgs, error) {
+	result.join.Split = "right"
+	lang := result.language
+	positionals := make([]string, 0, 1)
+	for index := 0; index < len(args); index++ {
+		arg := args[index]
+		switch {
+		case arg == "-h" || arg == "--help":
+			result.action = actionHelp
+			return result, nil
+		case arg == "--split":
+			if index+1 >= len(args) {
+				return result, fmt.Errorf("%s", tr(lang,
+					"--split needs a value: right, down, or tab",
+					"--split 需要一个值：right、down 或 tab"))
+			}
+			index++
+			result.join.Split = args[index]
+		case strings.HasPrefix(arg, "--split="):
+			result.join.Split = strings.TrimPrefix(arg, "--split=")
+		case strings.HasPrefix(arg, "-"):
+			return result, fmt.Errorf(tr(lang, "unknown option %q", "未知选项 %q"), arg)
+		default:
+			positionals = append(positionals, arg)
+		}
+	}
+	if len(positionals) != 1 {
+		return result, fmt.Errorf("%s", tr(lang,
+			"usage: ttybeam wave join <full TTYBeam link> [--split right|down|tab]",
+			"用法: ttybeam wave join <完整 TTYBeam 链接> [--split right|down|tab]"))
+	}
+	result.join.URL = strings.TrimSpace(positionals[0])
+	if result.join.URL == "" {
+		return result, fmt.Errorf("%s", tr(lang, "missing TTYBeam link", "缺少 TTYBeam 链接"))
+	}
+	return result, nil
+}
+
+type stringListValue struct {
+	values   []string
+	language string
+}
+
+func (v *stringListValue) String() string {
+	if v == nil {
+		return ""
+	}
+	return strings.Join(v.values, ",")
+}
+
+func (v *stringListValue) Set(value string) error {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return fmt.Errorf("%s", tr(v.language, "value cannot be empty", "值不能为空"))
+	}
+	v.values = append(v.values, value)
+	return nil
+}
+
 type ttlValue struct {
-	target *time.Duration
+	target   *time.Duration
+	language string
 }
 
 func (v *ttlValue) String() string {
@@ -154,51 +347,59 @@ func (v *ttlValue) String() string {
 func (v *ttlValue) Set(value string) error {
 	value = strings.TrimSpace(value)
 	if value == "" {
-		return fmt.Errorf("TTL 不能为空")
+		return fmt.Errorf("%s", tr(v.language, "TTL cannot be empty", "TTL 不能为空"))
 	}
 	if seconds, err := strconv.ParseInt(value, 10, 64); err == nil {
 		if seconds <= 0 {
-			return fmt.Errorf("TTL 必须大于 0")
+			return fmt.Errorf("%s", tr(v.language, "TTL must be greater than 0", "TTL 必须大于 0"))
 		}
 		*v.target = time.Duration(seconds) * time.Second
 		return nil
 	}
 	duration, err := time.ParseDuration(value)
 	if err != nil {
-		return fmt.Errorf("无法解析 TTL %q", value)
+		return fmt.Errorf(tr(v.language, "cannot parse TTL %q", "无法解析 TTL %q"), value)
 	}
 	if duration <= 0 {
-		return fmt.Errorf("TTL 必须大于 0")
+		return fmt.Errorf("%s", tr(v.language, "TTL must be greater than 0", "TTL 必须大于 0"))
 	}
 	*v.target = duration
 	return nil
 }
 
-func usage(command string) string {
-	commandLabel := command
-	if commandLabel == "" {
-		commandLabel = "ttybeam"
-	}
-	return fmt.Sprintf(`TTYBeam
-新开一个终端会话，生成可在另一台设备打开的链接。
+func usage(language string) string {
+	lang := normalizeLanguage(language)
+	if lang == "zh" {
+		return fmt.Sprintf(`TTYBeam
+把终端工作区带到另一台设备，不用共享桌面。
 
 用法:
   ttybeam share [flags] [--] [命令 [参数...]]
   ttybeam host  [flags] [--] [命令 [参数...]]   # share 的别名
   ttybeam [flags] [--] [命令 [参数...]]
+  ttybeam wave share [flags]        # 分享当前 Wave 工作区里的终端面板
+  ttybeam wave join <链接>          # 在另一个 Wave 窗口里打开分享
 
-默认启动 $SHELL，并且只生成只读链接。只有显式加 --writable 才会创建
-in_secret 和协作链接；该链接等同于把当前 shell 权限交给对方。
+默认启动 $SHELL，并生成一条可远程输入的工作区链接。拿到完整链接的人
+可以操作这个工作区；只想让对方查看，加 --read-only。
+
+Wave 模式必须在 Wave 的终端面板里运行。TTYBeam 会接入当前工作区里已有的
+终端面板；远端新建终端时，也会在 Wave 里创建真实终端。
 
 选项:
   --relay <url>     relay WebSocket 地址（默认环境变量 TTYBEAM_RELAY）
   --ttl <时长>      有效期，如 30m、1800s、45；默认 30m，最大 2h
   --name <名称>     relay 中显示的主机名称
-  --read-only       强制只读（默认行为）
-  --writable        开启协作链接；高风险，只发给信任的人
-  --no-qr           不显示只读链接二维码
+  --read-only       只看终端，不开放远程输入
+  --writable        允许远程操作工作区（默认）
+  --no-qr           不显示分享链接二维码
   --json            向 stdout 输出单行机器可读 JSON
   -h, --help        显示本帮助
+
+Wave share 选项:
+  --workspace <id>  指定 Wave 工作区；默认取 WAVETERM_WORKSPACEID
+  --exclude <id>    排除一个 Wave 终端面板；可以重复
+  --snapshot-size   每个终端的初始回放上限，单位字节
 
 环境变量:
   TTYBEAM_RELAY     relay 地址
@@ -206,17 +407,112 @@ in_secret 和协作链接；该链接等同于把当前 shell 权限交给对方
 
 命令示例:
   ttybeam
-  ttybeam -- bash -l
-  ttybeam share --writable -- vim
+  ttybeam --read-only
+  ttybeam share -- bash -l
+  ttybeam wave share
+  ttybeam wave join 'https://ttybeam.pages.dev/t/...' --split right
+`, protocol.DefaultViewerBase)
+	}
+	return fmt.Sprintf(`TTYBeam
+Your terminal workspace, anywhere. No screen sharing.
 
-当前启动命令: %s
-`, protocol.DefaultViewerBase, commandLabel)
+Usage:
+  ttybeam share [flags] [--] [command [args...]]
+  ttybeam host  [flags] [--] [command [args...]]   # alias for share
+  ttybeam [flags] [--] [command [args...]]
+  ttybeam wave share [flags]        # attach the terminals in the current Wave workspace
+  ttybeam wave join <url>           # open a share in another Wave window
+
+By default, TTYBeam starts $SHELL and prints a writable workspace link.
+Anyone with the full link can control that workspace. Add --read-only to let
+someone watch without input.
+
+Wave mode must run inside a Wave terminal pane. TTYBeam attaches the other
+terminal panes in the current workspace. Terminals created remotely are created
+as real Wave panes.
+
+Options:
+  --relay <url>       relay WebSocket URL (default: TTYBEAM_RELAY)
+  --ttl <duration>    lifetime such as 30m, 1800s, or 45; default 30m, max 2h
+  --name <name>       host name shown by the relay
+  --read-only         watch only; block remote input
+  --writable          allow remote control (default)
+  --no-qr             do not print a share QR code
+  --json              print one machine-readable JSON line to stdout
+  -h, --help          show this help
+
+Wave share options:
+  --workspace <id>    Wave workspace; defaults to WAVETERM_WORKSPACEID
+  --exclude <id>      leave out a Wave pane; may be repeated
+  --snapshot-size     initial replay limit per pane, in bytes
+
+Environment:
+  TTYBEAM_RELAY       relay URL
+  TTYBEAM_VIEWER      viewer site; default %s
+
+Examples:
+  ttybeam
+  ttybeam --read-only
+  ttybeam share -- bash -l
+  ttybeam wave share
+  ttybeam wave join 'https://ttybeam.pages.dev/t/...' --split right
+`, protocol.DefaultViewerBase)
+}
+
+func languageFromEnv(getenv func(string) string) string {
+	for _, key := range []string{"TTYBEAM_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
+		if value := strings.TrimSpace(getenv(key)); value != "" {
+			return normalizeLanguage(value)
+		}
+	}
+	return "en"
+}
+
+func normalizeLanguage(value string) string {
+	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(value)), "zh") {
+		return "zh"
+	}
+	return "en"
+}
+
+func tr(language, english, chinese string) string {
+	if normalizeLanguage(language) == "zh" {
+		return chinese
+	}
+	return english
+}
+
+func localizeFlagError(err error, language string) error {
+	if err == nil || normalizeLanguage(language) != "zh" {
+		return err
+	}
+	message := err.Error()
+	if strings.HasPrefix(message, "invalid value ") {
+		rest, ok := strings.CutPrefix(message, "invalid value ")
+		if ok {
+			value, flagPart, ok := strings.Cut(rest, " for flag -")
+			if ok {
+				flagName, detail, _ := strings.Cut(flagPart, ": ")
+				return fmt.Errorf("参数 -%s 的取值无效：%s（%s）", flagName, value, detail)
+			}
+		}
+	}
+	for prefix, replacement := range map[string]string{
+		"flag provided but not defined: ": "未知参数：",
+		"flag needs an argument: ":        "参数缺少取值：",
+		"bad flag syntax: ":               "参数格式不正确：",
+	} {
+		if rest, ok := strings.CutPrefix(message, prefix); ok {
+			return fmt.Errorf("%s%s", replacement, rest)
+		}
+	}
+	return err
 }
 
 func defaultHostName() string {
 	host, err := os.Hostname()
 	if err != nil || host == "" {
-		host = "未知主机"
+		host = "unknown-host"
 	} else {
 		host = strings.TrimSuffix(host, ".local")
 	}
@@ -224,5 +520,5 @@ func defaultHostName() string {
 	if user == "" {
 		return host
 	}
-	return fmt.Sprintf("%s 的 %s", user, host)
+	return fmt.Sprintf("%s@%s", user, host)
 }

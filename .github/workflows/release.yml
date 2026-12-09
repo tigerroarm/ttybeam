@@ -1,76 +1,243 @@
 name: Release
 
+# Optional repository secret:
+#   HOMEBREW_TAP_TOKEN - fine-grained token with Contents: Read and write on
+#                        the Homebrew tap repository
+# Optional repository variable:
+#   HOMEBREW_TAP_REPO  - tap repository (default: tigerroarm/homebrew-tap)
+#
 on:
   push:
     tags:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
-  build:
-    name: ${{ matrix.goos }}/${{ matrix.goarch }}
+  validate:
+    name: Validate tag
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: true
-      matrix:
-        include:
-          - goos: darwin
-            goarch: amd64
-          - goos: darwin
-            goarch: arm64
-          - goos: linux
-            goarch: amd64
-          - goos: linux
-            goarch: arm64
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - name: Validate semantic version tag
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Release tags must use vMAJOR.MINOR.PATCH form: $TAG"
+            exit 1
+          fi
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build release assets
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.26.x"
           cache: true
-      - name: Build archive
+      - name: Test release source
         env:
-          GOOS: ${{ matrix.goos }}
-          GOARCH: ${{ matrix.goarch }}
           CGO_ENABLED: "0"
+        run: go test -count=1 ./...
+      - name: Vet release source
+        env:
+          CGO_ENABLED: "0"
+        run: go vet ./...
+      - name: Staticcheck release source
+        run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...
+      - name: Gosec release source
+        run: go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 -quiet ./...
+      - name: Check release metadata
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: ./release/check-version.sh "$VERSION"
+      - name: Build archives
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
-          name="ttybeam_${version}_${GOOS}_${GOARCH}"
-          mkdir -p "dist/${name}"
-          go build -trimpath \
-            -ldflags="-s -w -X github.com/tigerroarm/ttybeam/internal/cli.Version=${version}" \
-            -o "dist/${name}/ttybeam" ./cmd/ttybeam
-          cp LICENSE SECURITY.md "dist/${name}/"
-          tar -C "dist/${name}" -czf "dist/${name}.tar.gz" .
-      - uses: actions/upload-artifact@v7
+          ./release/build.sh "$VERSION" dist
+          ./release/verify.sh "$VERSION" dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ttybeam-${{ matrix.goos }}-${{ matrix.goarch }}
-          path: dist/*.tar.gz
+          name: ttybeam-release-${{ needs.validate.outputs.version }}
+          path: dist
           if-no-files-found: error
+          retention-days: 7
 
   publish:
-    needs: build
+    name: Publish and verify
+    needs: [validate, build]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ttybeam-release-${{ needs.validate.outputs.version }}
           path: dist
-          merge-multiple: true
-      - name: Checksums
+      - name: Verify downloaded assets
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
         run: |
           set -euo pipefail
-          cd dist
-          sha256sum *.tar.gz > SHA256SUMS
-      - name: Publish GitHub release
+          ./release/verify.sh "$VERSION" dist
+      - name: Stage GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.validate.outputs.version }}
         run: |
           set -euo pipefail
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "TTYBeam $GITHUB_REF_NAME" \
-            --generate-notes
+          release_core="${VERSION%%+*}"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            args=(
+              --repo "$GITHUB_REPOSITORY"
+              --verify-tag
+              --draft
+              --title "TTYBeam $TAG"
+              --generate-notes
+            )
+            if [[ "$release_core" == *-* ]]; then
+              args+=(--prerelease)
+            fi
+            gh release create "$TAG" dist/* "${args[@]}"
+          fi
+      - name: Verify release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          set -euo pipefail
+          verified=false
+          for _ in 1 2 3 4 5 6; do
+            rm -rf release-assets
+            mkdir -p release-assets
+            if gh release download "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --dir release-assets \
+              --pattern '*.tar.gz' \
+              --pattern 'SHA256SUMS' \
+              --clobber \
+              && ./release/verify.sh "$VERSION" release-assets; then
+              verified=true
+              break
+            fi
+            sleep 5
+          done
+          test "$verified" = true
+      - name: Publish verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          set -euo pipefail
+          release_core="${VERSION%%+*}"
+          if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = "true" ]; then
+            args=(
+              --repo "$GITHUB_REPOSITORY"
+              --draft=false
+            )
+            if [[ "$release_core" == *-* ]]; then
+              args+=(--prerelease)
+            fi
+            gh release edit "$TAG" "${args[@]}"
+          else
+            echo "Release $TAG is already published"
+          fi
+      - name: Smoke-test installer
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT INT TERM
+          installed=false
+          for _ in 1 2 3 4 5; do
+            if TTYBEAM_INSTALL_DIR="$tmp/bin" TTYBEAM_VERSION="$VERSION" sh ./install.sh; then
+              installed=true
+              break
+            fi
+            sleep 5
+          done
+          test "$installed" = true
+          test "$("$tmp/bin/ttybeam" --version)" = "TTYBeam $VERSION"
+
+  homebrew:
+    name: Update Homebrew tap
+    needs: [validate, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ttybeam-release-${{ needs.validate.outputs.version }}
+          path: dist
+      - name: Check tap token
+        id: tap
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -n "${HOMEBREW_TAP_TOKEN:-}" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Homebrew tap skipped::Set HOMEBREW_TAP_TOKEN to update the tap automatically."
+          fi
+      - name: Generate formula
+        if: steps.tap.outputs.configured == 'true'
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          set -euo pipefail
+          ./release/homebrew.sh "$VERSION" dist > "$RUNNER_TEMP/ttybeam.rb"
+          ruby -c "$RUNNER_TEMP/ttybeam.rb"
+      - name: Commit formula
+        if: steps.tap.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAP_REPO: ${{ vars.HOMEBREW_TAP_REPO || 'tigerroarm/homebrew-tap' }}
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          set -euo pipefail
+          tap_dir="$RUNNER_TEMP/homebrew-tap"
+          gh repo clone "$TAP_REPO" "$tap_dir" -- --depth=1
+          mkdir -p "$tap_dir/Formula"
+          install -m 0644 "$RUNNER_TEMP/ttybeam.rb" "$tap_dir/Formula/ttybeam.rb"
+          git -C "$tap_dir" config user.name "github-actions[bot]"
+          git -C "$tap_dir" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$tap_dir" add Formula/ttybeam.rb
+          if git -C "$tap_dir" diff --cached --quiet; then
+            echo "Homebrew formula is already current"
+            exit 0
+          fi
+          git -C "$tap_dir" commit -m "ttybeam ${VERSION}"
+          git -C "$tap_dir" push origin HEAD:main

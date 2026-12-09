@@ -6,20 +6,20 @@ body:
   - type: markdown
     attributes:
       value: |
-        感谢反馈。请不要贴真实协作链接、secret、私有终端输出或其他敏感数据。
+        感谢反馈。请不要贴带密钥的共享地址、私有终端输出或其他敏感数据。
         安全问题请走 Security → Report a vulnerability。
   - type: input
     id: version
     attributes:
       label: 版本
       description: "`ttybeam version` 或 commit SHA"
-      placeholder: v0.1.0 / 2583a63
+      placeholder: v0.2.0 / commit SHA
     validations:
       required: true
   - type: dropdown
     id: os
     attributes:
-      label: host 系统
+      label: 发起端系统
       options:
         - macOS (Apple Silicon)
         - macOS (Intel)
@@ -31,7 +31,7 @@ body:
   - type: dropdown
     id: browser
     attributes:
-      label: viewer 环境
+      label: 查看端环境
       options:
         - Chrome / Edge 桌面
         - Safari 桌面

@@ -6,13 +6,14 @@ import (
 	"testing"
 
 	"github.com/gorilla/websocket"
+	"github.com/tigerroarm/ttybeam/internal/crypto"
 	"github.com/tigerroarm/ttybeam/internal/protocol"
 )
 
 func TestEnqueueMessageBackpressure(t *testing.T) {
 	t.Parallel()
 
-	session := newHostSession(Config{}, protocol.Material{}, nil, 0, 0, "")
+	session := newHostSession(Config{}, protocol.Material{}, nil)
 	for index := 0; index < outboundQueueCapacity; index++ {
 		if err := session.enqueueMessage(websocket.BinaryMessage, []byte{1}); err != nil {
 			t.Fatalf("enqueue %d: %v", index, err)
@@ -26,9 +27,98 @@ func TestEnqueueMessageBackpressure(t *testing.T) {
 func TestEnqueueMessageAfterClose(t *testing.T) {
 	t.Parallel()
 
-	session := newHostSession(Config{}, protocol.Material{}, nil, 0, 0, "")
+	session := newHostSession(Config{}, protocol.Material{}, nil)
 	session.close()
 	if err := session.enqueueMessage(websocket.BinaryMessage, []byte{1}); !errors.Is(err, net.ErrClosed) {
 		t.Fatalf("closed queue error = %v, want %v", err, net.ErrClosed)
+	}
+}
+
+func TestClampDimension(t *testing.T) {
+	t.Parallel()
+
+	if got := clampDimension(0, 20, 320, 100); got != 100 {
+		t.Fatalf("zero dimension = %d", got)
+	}
+	if got := clampDimension(120, 20, 320, 100); got != 120 {
+		t.Fatalf("valid dimension = %d", got)
+	}
+	if got := clampDimension(999, 20, 320, 100); got != 100 {
+		t.Fatalf("oversized dimension = %d", got)
+	}
+}
+
+func TestAddInitialSession(t *testing.T) {
+	t.Parallel()
+
+	codec, err := wire.NewCodec("out", "in", "room")
+	if err != nil {
+		t.Fatalf("NewCodec: %v", err)
+	}
+	host := newHostSession(Config{}, protocol.Material{}, codec)
+	session, err := newWorkspaceSession("shell", nil, 120, 32, true)
+	if err != nil {
+		t.Fatalf("newWorkspaceSession: %v", err)
+	}
+	if err := host.addInitialSession(session); err != nil {
+		t.Fatalf("addInitialSession: %v", err)
+	}
+	if got := host.initialSessionID(); got != session.id {
+		t.Fatalf("initial session = %q, want %q", got, session.id)
+	}
+}
+
+func TestWriteSessionInputRequiresKnownSession(t *testing.T) {
+	t.Parallel()
+
+	var got []byte
+	backend := newStreamBackend(func(data []byte) error {
+		got = append(got, data...)
+		return nil
+	}, nil, nil, nil)
+	session, err := newWorkspaceSession("shell", nil, 120, 32, true)
+	if err != nil {
+		t.Fatalf("newWorkspaceSession: %v", err)
+	}
+	session.backend = backend
+
+	host := newHostSession(Config{}, protocol.Material{}, nil)
+	if err := host.addInitialSession(session); err != nil {
+		t.Fatalf("addInitialSession: %v", err)
+	}
+	host.writeSessionInput("unknown-session", []byte("x"))
+	if len(got) != 0 {
+		t.Fatalf("unknown session wrote input: %q", got)
+	}
+	host.writeSessionInput(session.id, []byte("ok"))
+	if string(got) != "ok" {
+		t.Fatalf("known session wrote %q", got)
+	}
+}
+
+func TestCreateRemoteSessionTitleFollowsLocale(t *testing.T) {
+	t.Setenv("TTYBEAM_LANG", "zh_CN.UTF-8")
+	t.Setenv("SHELL", "/bin/sh")
+
+	codec, err := wire.NewCodec("out", "in", "room")
+	if err != nil {
+		t.Fatalf("NewCodec: %v", err)
+	}
+	host := newHostSession(Config{}, protocol.Material{}, codec)
+	t.Cleanup(host.close)
+
+	host.createRemoteSession(80, 24)
+
+	host.streamMu.Lock()
+	defer host.streamMu.Unlock()
+	if len(host.order) != 1 {
+		t.Fatalf("session count = %d, want 1", len(host.order))
+	}
+	session := host.sessions[host.order[0]]
+	if session == nil {
+		t.Fatal("created session is missing")
+	}
+	if session.title != "终端 2" {
+		t.Fatalf("title = %q, want %q", session.title, "终端 2")
 	}
 }

@@ -1,11 +1,12 @@
 package cli
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
 
-func TestParseDefaultReadOnlyAndEnvironment(t *testing.T) {
+func TestParseDefaultWritableAndEnvironment(t *testing.T) {
 	env := map[string]string{
 		"TTYBEAM_RELAY":  "wss://relay.example/ws",
 		"TTYBEAM_VIEWER": "https://viewer.example",
@@ -14,8 +15,8 @@ func TestParseDefaultReadOnlyAndEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parseArgs: %v", err)
 	}
-	if parsed.cfg.Writable {
-		t.Fatal("default session is writable")
+	if !parsed.cfg.Writable {
+		t.Fatal("default session must be writable")
 	}
 	if parsed.cfg.TTL != 30*time.Minute {
 		t.Fatalf("default ttl = %s", parsed.cfg.TTL)
@@ -72,18 +73,140 @@ func TestParseDirectCommandAfterDoubleDash(t *testing.T) {
 	}
 }
 
-func TestParseHostAliasIsReadOnly(t *testing.T) {
+func TestParseHostAliasIsWritable(t *testing.T) {
 	parsed, err := parseArgs([]string{"host", "--", "bash"}, func(string) string { return "" }, "host")
 	if err != nil {
 		t.Fatalf("parseArgs: %v", err)
 	}
+	if !parsed.cfg.Writable {
+		t.Fatal("host must default to writable")
+	}
+}
+
+func TestParseReadOnly(t *testing.T) {
+	parsed, err := parseArgs([]string{"--read-only"}, func(string) string { return "" }, "host")
+	if err != nil {
+		t.Fatalf("parseArgs: %v", err)
+	}
 	if parsed.cfg.Writable {
-		t.Fatal("host defaults to writable")
+		t.Fatal("--read-only must disable writable mode")
 	}
 }
 
 func TestParseTTLTooLong(t *testing.T) {
 	if _, err := parseArgs([]string{"--ttl", "2h1m"}, func(string) string { return "" }, "host"); err == nil {
 		t.Fatal("expected oversized ttl to fail")
+	}
+}
+
+func TestParseWaveShare(t *testing.T) {
+	parsed, err := parseArgs([]string{
+		"wave", "share",
+		"--workspace", "workspace-1",
+		"--exclude", "bridge", "--exclude", "scratch",
+		"--snapshot-size", "65536",
+		"--read-only",
+	}, func(string) string { return "" }, "host")
+	if err != nil {
+		t.Fatalf("parseArgs: %v", err)
+	}
+	if parsed.mode != modeWaveShare {
+		t.Fatalf("mode = %v", parsed.mode)
+	}
+	if parsed.wave.WorkspaceID != "workspace-1" {
+		t.Fatalf("wave config = %+v", parsed.wave)
+	}
+	if parsed.wave.SnapshotSize != 65536 {
+		t.Fatalf("snapshot size = %d", parsed.wave.SnapshotSize)
+	}
+	if len(parsed.wave.Exclude) != 2 || parsed.wave.Exclude[1] != "scratch" {
+		t.Fatalf("exclude = %v", parsed.wave.Exclude)
+	}
+	if parsed.cfg.Writable {
+		t.Fatal("--read-only must disable writable mode")
+	}
+}
+
+func TestParseWaveShareRejectsCommand(t *testing.T) {
+	if _, err := parseArgs([]string{"wave", "share", "--", "zsh"}, func(string) string { return "" }, "host"); err == nil {
+		t.Fatal("expected a Wave share command to be rejected")
+	}
+}
+
+func TestParseWaveJoin(t *testing.T) {
+	parsed, err := parseArgs([]string{
+		"wave", "join", "https://viewer.example/t/room#k=secret", "--split", "down",
+	}, func(string) string { return "" }, "host")
+	if err != nil {
+		t.Fatalf("parseArgs: %v", err)
+	}
+	if parsed.mode != modeWaveJoin {
+		t.Fatalf("mode = %v", parsed.mode)
+	}
+	if parsed.join.Split != "down" || parsed.join.URL != "https://viewer.example/t/room#k=secret" {
+		t.Fatalf("join config = %+v", parsed.join)
+	}
+}
+
+func TestLanguageDefaultsToEnglish(t *testing.T) {
+	parsed, err := parseArgs(nil, func(string) string { return "" }, "host")
+	if err != nil {
+		t.Fatalf("parseArgs: %v", err)
+	}
+	if parsed.language != "en" {
+		t.Fatalf("language = %q, want en", parsed.language)
+	}
+	if help := usage(parsed.language); !strings.Contains(help, "Usage:") ||
+		!strings.Contains(help, "Wave share options:") {
+		t.Fatalf("English help is missing headings:\n%s", help)
+	}
+}
+
+func TestLanguageFollowsChineseLocale(t *testing.T) {
+	env := map[string]string{"LANG": "zh_CN.UTF-8"}
+	parsed, err := parseArgs(nil, func(key string) string { return env[key] }, "host")
+	if err != nil {
+		t.Fatalf("parseArgs: %v", err)
+	}
+	if parsed.language != "zh" {
+		t.Fatalf("language = %q, want zh", parsed.language)
+	}
+	if help := usage(parsed.language); !strings.Contains(help, "用法:") ||
+		!strings.Contains(help, "Wave share 选项:") ||
+		strings.Contains(help, "Your terminal workspace") {
+		t.Fatalf("Chinese help is missing headings:\n%s", help)
+	}
+}
+
+func TestLanguageOverride(t *testing.T) {
+	env := map[string]string{"TTYBEAM_LANG": "zh", "LANG": "en_US.UTF-8"}
+	parsed, err := parseArgs(nil, func(key string) string { return env[key] }, "host")
+	if err != nil {
+		t.Fatalf("parseArgs: %v", err)
+	}
+	if parsed.language != "zh" {
+		t.Fatalf("language = %q, want zh override", parsed.language)
+	}
+}
+
+func TestLocalizedFlagErrors(t *testing.T) {
+	env := map[string]string{"LANG": "en_US.UTF-8"}
+	if _, err := parseArgs([]string{"--read-only", "--writable"}, func(key string) string { return env[key] }, "host"); err == nil {
+		t.Fatal("expected conflicting flags to fail")
+	} else if !strings.Contains(err.Error(), "--read-only and --writable") {
+		t.Fatalf("English error = %q", err)
+	}
+
+	env["LANG"] = "zh_CN.UTF-8"
+	if _, err := parseArgs([]string{"--read-only", "--writable"}, func(key string) string { return env[key] }, "host"); err == nil {
+		t.Fatal("expected conflicting flags to fail")
+	} else if !strings.Contains(err.Error(), "--read-only 与 --writable") {
+		t.Fatalf("Chinese error = %q", err)
+	}
+
+	if _, err := parseArgs([]string{"--ttl", "0"}, func(key string) string { return env[key] }, "host"); err == nil {
+		t.Fatal("expected invalid TTL to fail")
+	} else if !strings.Contains(err.Error(), "参数 -ttl 的取值无效") {
+		t.Fatalf("Chinese flag error = %q", err)
 	}
 }

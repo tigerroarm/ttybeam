@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -17,45 +17,56 @@
     <script type="module" src="/src/viewer/main.ts"></script>
   </head>
   <body class="viewer-body">
-    <a class="skip-link" href="#terminalMount">跳到终端</a>
+    <a class="skip-link" href="#terminalStack" data-i18n="skip.terminal">Skip to terminal</a>
 
     <div class="viewer-app" id="viewerApp" data-mode="read">
       <header class="viewer-header">
-        <a class="viewer-brand" href="/" aria-label="返回 TTYBeam 首页">
+        <a class="viewer-brand" href="/" aria-label="TTYBeam home" data-i18n-aria-label="brand.home">
           <img src="/brand/logo-mark.svg" alt="" width="27" height="27" />
           <span class="viewer-brand-name">TTYBeam</span>
-          <span class="viewer-product-label">viewer</span>
+          <span class="viewer-product-label" data-i18n="product.viewer">viewer</span>
         </a>
 
         <div class="session-identity">
-          <span class="session-label">ROOM</span>
+          <span class="session-label" data-i18n="workspace.label">WORKSPACE</span>
           <code id="roomId">────────</code>
           <span class="identity-divider"></span>
           <span class="connection-badge is-connecting" id="connectionBadge" aria-live="polite">
             <i></i>
-            <span id="connectionLabel">正在连接</span>
+            <span id="connectionLabel" data-i18n="connection.connecting">Connecting</span>
           </span>
         </div>
 
         <div class="viewer-actions">
           <span class="permission-badge read-mode" id="permissionBadge">
             <svg class="icon"><use href="#icon-eye" /></svg>
-            <span>只读</span>
+            <span data-i18n="permission.read">Read-only</span>
           </span>
           <span class="permission-badge write-mode" id="permissionBadgeWrite" hidden>
             <svg class="icon"><use href="#icon-warn" /></svg>
-            <span>协作 · 可输入</span>
+            <span data-i18n="permission.write">Writable</span>
           </span>
-          <button class="icon-button" id="copySelection" type="button" aria-label="复制终端中的选中文字" title="复制选中文字">
+          <button
+            class="icon-button"
+            id="copySelection"
+            type="button"
+            aria-label="Copy selected terminal text"
+            title="Copy selection"
+            data-i18n-aria-label="copy.selection"
+            data-i18n-title="copy.selectionTitle"
+          >
             <svg class="icon"><use href="#icon-copy" /></svg>
           </button>
           <a
             class="icon-button viewer-doc-link"
-            href="https://github.com/tigerroarm/ttybeam/blob/main/docs/security.md"
+            href="/docs/en/security/"
+            data-href-zh="/docs/security/"
             target="_blank"
             rel="noreferrer"
-            aria-label="查看安全说明"
-            title="安全说明"
+            aria-label="Read the security notes"
+            title="Security notes"
+            data-i18n-aria-label="docs.security"
+            data-i18n-title="docs.securityTitle"
           >
             <svg class="icon"><use href="#icon-shield" /></svg>
           </a>
@@ -65,45 +76,74 @@
       <div class="write-warning" id="writeWarning" hidden role="alert">
         <svg class="icon"><use href="#icon-warn" /></svg>
         <p>
-          <strong>协作模式：你在当前终端拥有输入权限。</strong>
-          可写链接等同于把当前 shell 权限交给对方。只发给信任的人，不要公开发布。
+          <strong data-i18n="warning.writeLead">Writable mode: anyone with the full link can type commands and create terminals.</strong>
+          <span data-i18n="warning.writeText">The link is access to this workspace. Send it only to people you trust.</span>
         </p>
       </div>
 
       <main class="viewer-main">
-        <section class="terminal-shell" id="terminalShell" aria-label="远程终端">
+        <div class="workspace-tabs" id="workspaceTabs">
+          <div
+            class="session-tabs"
+            id="sessionTabs"
+            role="tablist"
+            aria-label="Terminal sessions"
+            data-i18n-aria-label="sessions.label"
+          ></div>
+          <button class="session-new" id="newSession" type="button">
+            <svg class="icon"><use href="#icon-plus" /></svg>
+            <span data-i18n="sessions.new">New terminal</span>
+          </button>
+        </div>
+
+        <section
+          class="terminal-shell"
+          id="terminalShell"
+          aria-label="Remote terminal"
+          data-i18n-aria-label="terminal.label"
+        >
           <div class="terminal-toolbar">
             <div class="terminal-context">
               <span class="terminal-led"></span>
-              <span id="sessionTitle">远程终端</span>
-              <span class="terminal-host-size" id="hostSize">等待终端信息</span>
+              <span id="sessionTitle" data-i18n="terminal.workspace">Terminal workspace</span>
+              <span class="terminal-host-size" id="hostSize" data-i18n="terminal.waiting">Waiting for terminal details</span>
             </div>
             <div class="terminal-tools">
               <span class="toolbar-security">
                 <svg class="icon"><use href="#icon-lock" /></svg>
                 E2EE
               </span>
-              <span class="toolbar-dim">终端尺寸由发起分享的电脑决定</span>
+              <span class="toolbar-dim" data-i18n="terminal.sync">Each terminal runs on the host; every viewer stays in sync</span>
             </div>
           </div>
 
           <div class="terminal-viewport">
-            <div class="terminal-mount" id="terminalMount" tabindex="0" aria-label="终端输出与输入区域"></div>
+            <div
+              class="terminal-stack"
+              id="terminalStack"
+              role="group"
+              tabindex="0"
+              aria-label="Terminal output and input"
+              data-i18n-aria-label="terminal.input"
+            ></div>
 
             <div class="connection-overlay" id="connectionOverlay">
               <div class="overlay-card">
                 <div class="overlay-signal" aria-hidden="true">
                   <span></span><span></span><span></span>
                 </div>
-                <p class="overlay-kicker" id="overlayKicker">SECURE SESSION</p>
-                <h1 id="overlayTitle">正在连接…</h1>
-                <p id="overlayText">正在建立加密 WebSocket，并等待发起分享的电脑确认房间。</p>
+                <p class="overlay-kicker" id="overlayKicker" data-i18n="overlay.kicker">SECURE SESSION</p>
+                <h1 id="overlayTitle" data-i18n="overlay.title">Connecting…</h1>
+                <p id="overlayText" data-i18n="overlay.text">
+                  Opening an encrypted WebSocket and waiting for the source computer.
+                </p>
                 <button class="retry-button" id="retryButton" type="button" hidden>
                   <svg class="icon"><use href="#icon-refresh" /></svg>
-                  立即重试
+                  <span data-i18n="overlay.retry">Retry now</span>
                 </button>
-                <p class="overlay-hint" id="overlayHint">
-                  密钥只保留在当前页面内存中，不会发送给页面服务器；刷新需重新打开原链接。
+                <p class="overlay-hint" id="overlayHint" data-i18n="overlay.hint">
+                  The key stays in this page's memory and never goes to the page server. Reloading
+                  requires the original link.
                 </p>
               </div>
             </div>
@@ -112,20 +152,26 @@
           <div class="terminal-footer">
             <span class="footer-lock">
               <svg class="icon"><use href="#icon-lock" /></svg>
-              AES-256-GCM · 端到端加密
+              AES-256-GCM · <span data-i18n="footer.e2ee">end-to-end encrypted</span>
             </span>
-            <span class="footer-center">OSC 52 剪贴板写入已拦截</span>
-            <span class="footer-reconnect" id="reconnectStatus">等待连接</span>
+            <span class="footer-center" data-i18n="footer.osc52">OSC 52 clipboard writes blocked</span>
+            <span class="footer-reconnect" id="reconnectStatus" data-i18n="footer.waiting">Waiting for connection</span>
           </div>
 
           <div class="mobile-input-ui" id="mobileInputUi" hidden>
             <div class="ime-composer" id="imeComposer" hidden>
               <div class="ime-head">
                 <div>
-                  <strong>中文输入</strong>
-                  <span>先在本机完成输入法组合，再发送到终端</span>
+                  <strong data-i18n="ime.title">IME input</strong>
+                  <span data-i18n="ime.description">Compose with the local input method, then send to the terminal</span>
                 </div>
-                <button class="ime-close" id="imeClose" type="button" aria-label="关闭中文输入面板">
+                <button
+                  class="ime-close"
+                  id="imeClose"
+                  type="button"
+                  aria-label="Close IME composer"
+                  data-i18n-aria-label="ime.close"
+                >
                   <svg class="icon"><use href="#icon-close" /></svg>
                 </button>
               </div>
@@ -137,40 +183,58 @@
                 autocomplete="off"
                 autocapitalize="off"
                 spellcheck="false"
-                placeholder="例如：请帮我检查一下这段报错"
+                placeholder="For example: help me inspect this error"
+                data-i18n-placeholder="ime.placeholder"
               ></textarea>
               <div class="ime-actions">
                 <span id="imeCompositionHint"></span>
-                <button class="ime-button subtle" id="imeNewline" type="button">换行</button>
-                <button class="ime-button" id="imeSend" type="button">发送文本</button>
-                <button class="ime-button send-enter" id="imeSendEnter" type="button">发送并回车</button>
+                <button class="ime-button subtle" id="imeNewline" type="button" data-i18n="ime.newline">New line</button>
+                <button class="ime-button" id="imeSend" type="button" data-i18n="ime.send">Send text</button>
+                <button class="ime-button send-enter" id="imeSendEnter" type="button" data-i18n="ime.sendEnter">
+                  Send + Enter
+                </button>
               </div>
             </div>
 
-            <div class="quick-keys" id="quickKeys" role="toolbar" aria-label="终端快捷键">
-              <button type="button" data-quick-key="esc" aria-label="Escape">Esc</button>
-              <button type="button" data-quick-key="tab" aria-label="Tab">Tab</button>
-              <button type="button" class="key-warn" data-quick-key="ctrl-c" aria-label="Control C">Ctrl C</button>
-              <button type="button" data-quick-key="left" aria-label="左方向键">←</button>
-              <button type="button" data-quick-key="up" aria-label="上方向键">↑</button>
-              <button type="button" data-quick-key="down" aria-label="下方向键">↓</button>
-              <button type="button" data-quick-key="right" aria-label="右方向键">→</button>
+            <div
+              class="quick-keys"
+              id="quickKeys"
+              role="toolbar"
+              aria-label="Terminal shortcuts"
+              data-i18n-aria-label="keys.label"
+            >
+              <button type="button" data-quick-key="esc" aria-label="Escape" data-i18n-aria-label="keys.esc">Esc</button>
+              <button type="button" data-quick-key="tab" aria-label="Tab" data-i18n-aria-label="keys.tab">Tab</button>
+              <button type="button" class="key-warn" data-quick-key="ctrl-c" aria-label="Control C" data-i18n-aria-label="keys.ctrlC">Ctrl C</button>
+              <button type="button" data-quick-key="left" aria-label="Left arrow" data-i18n-aria-label="keys.left">←</button>
+              <button type="button" data-quick-key="up" aria-label="Up arrow" data-i18n-aria-label="keys.up">↑</button>
+              <button type="button" data-quick-key="down" aria-label="Down arrow" data-i18n-aria-label="keys.down">↓</button>
+              <button type="button" data-quick-key="right" aria-label="Right arrow" data-i18n-aria-label="keys.right">→</button>
               <span class="quick-divider" aria-hidden="true"></span>
-              <button type="button" data-quick-char="|" aria-label="竖线">|</button>
-              <button type="button" data-quick-char="/" aria-label="斜杠">/</button>
-              <button type="button" data-quick-char="-" aria-label="减号">-</button>
-              <button type="button" data-quick-char="_" aria-label="下划线">_</button>
-              <button type="button" data-quick-char="~" aria-label="波浪号">~</button>
-              <button type="button" data-quick-char=":" aria-label="冒号">:</button>
-              <button type="button" data-quick-char="?" aria-label="问号">?</button>
-              <button type="button" class="ime-trigger" id="imeTrigger" aria-label="打开中文输入面板">中</button>
+              <button type="button" data-quick-char="|" aria-label="Pipe" data-i18n-aria-label="keys.pipe">|</button>
+              <button type="button" data-quick-char="/" aria-label="Slash" data-i18n-aria-label="keys.slash">/</button>
+              <button type="button" data-quick-char="-" aria-label="Minus" data-i18n-aria-label="keys.minus">-</button>
+              <button type="button" data-quick-char="_" aria-label="Underscore" data-i18n-aria-label="keys.underscore">_</button>
+              <button type="button" data-quick-char="~" aria-label="Tilde" data-i18n-aria-label="keys.tilde">~</button>
+              <button type="button" data-quick-char=":" aria-label="Colon" data-i18n-aria-label="keys.colon">:</button>
+              <button type="button" data-quick-char="?" aria-label="Question mark" data-i18n-aria-label="keys.question">?</button>
+              <button
+                type="button"
+                class="ime-trigger"
+                id="imeTrigger"
+                aria-label="Open IME composer"
+                data-i18n-aria-label="keys.ime"
+                data-i18n="keys.imeButton"
+              >
+                IME
+              </button>
             </div>
           </div>
         </section>
 
         <p class="viewer-caption">
-          <span>Share the terminal, not the screen.</span>
-          <span id="secureContextLabel">密钥只留内存 · 刷新需原链接</span>
+          <span data-i18n="caption.main">Your terminal workspace, in this browser.</span>
+          <span id="secureContextLabel" data-i18n="caption.secure">Key stays in memory · reload needs the original link</span>
         </p>
       </main>
     </div>
@@ -205,6 +269,9 @@
       </symbol>
       <symbol id="icon-close" viewBox="0 0 24 24">
         <path d="m6 6 12 12M18 6 6 18" />
+      </symbol>
+      <symbol id="icon-plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14" />
       </symbol>
     </svg>
   </body>

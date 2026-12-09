@@ -121,11 +121,11 @@ func TestRingCapacityIsTwoMiB(t *testing.T) {
 }
 
 func TestSnapshotChunksEmpty(t *testing.T) {
-	chunks := SnapshotChunks(nil)
+	chunks := SnapshotChunks("session-one", nil)
 	if len(chunks) != 1 {
 		t.Fatalf("empty snapshot chunks = %d", len(chunks))
 	}
-	if chunks[0].T != "snapshot" || chunks[0].Seq != 0 || !chunks[0].Last || chunks[0].D != "" {
+	if chunks[0].T != "snapshot" || chunks[0].SID != "session-one" || chunks[0].Seq != 0 || !chunks[0].Last || chunks[0].D != "" {
 		t.Fatalf("empty snapshot = %+v", chunks[0])
 	}
 }
@@ -138,7 +138,7 @@ func TestSnapshotChunksTwoMiBAndFrameSize(t *testing.T) {
 	}
 	ring.Write(data)
 
-	chunks := SnapshotChunks(ring.Snapshot())
+	chunks := SnapshotChunks("session-one", ring.Snapshot())
 	wantChunks := (RingCapacity + SnapshotChunkBytes - 1) / SnapshotChunkBytes
 	if len(chunks) != wantChunks {
 		t.Fatalf("snapshot chunks = %d, want %d", len(chunks), wantChunks)
@@ -150,6 +150,9 @@ func TestSnapshotChunksTwoMiBAndFrameSize(t *testing.T) {
 		t.Fatalf("NewCodec: %v", err)
 	}
 	for index, chunk := range chunks {
+		if chunk.SID != "session-one" {
+			t.Fatalf("chunk %d session = %q", index, chunk.SID)
+		}
 		if chunk.Seq != index {
 			t.Fatalf("chunk %d has seq %d", index, chunk.Seq)
 		}

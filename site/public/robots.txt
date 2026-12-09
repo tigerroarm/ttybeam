@@ -2,3 +2,5 @@ User-agent: *
 Allow: /
 Disallow: /t/
 Disallow: /t/index.html
+
+Sitemap: https://ttybeam.pages.dev/sitemap.xml

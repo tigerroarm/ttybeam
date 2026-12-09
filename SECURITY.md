@@ -1,39 +1,70 @@
-# 安全策略
+# Security policy
 
-TTYBeam 会把一个真实 shell 的输出送到浏览器；协作链接还可能允许他人向该 shell
-输入。请把它当成 SSH 会话一样对待。
+English | [Chinese](SECURITY.zh-CN.md)
 
-## 报告漏洞
+TTYBeam sends a real terminal workspace to a browser. One share can contain multiple terminal
+sessions. Shares are writable by default, so a person with the link can execute commands,
+create sessions, and operate every session in the workspace. Treat a writable link like SSH
+access to the host user.
 
-请不要在公开 issue 中披露以下问题：
+## Report a vulnerability
 
-- 绕过只读限制；
-- 伪造或重放加密帧；
-- 从 URL、日志或 relay 恢复密钥；
-- 远端触发本机命令执行；
-- XSS、剪贴板注入或浏览器终端逃逸；
-- 未经授权加入房间。
+Do not disclose any of the following in a public issue:
 
-优先使用 GitHub 仓库的 **Security → Report a vulnerability** 私密报告。若该入口暂不
-可用，请通过仓库维护者公开资料中的联系方式联络，只提供最小复现，不要附带真实
-secret 或生产环境数据。
+- bypassing read-only mode;
+- forging or replaying encrypted frames;
+- recovering a key from a link, log, or relay;
+- remote execution of commands on the host;
+- XSS, clipboard injection, or a browser terminal escape;
+- joining a room without authorization.
 
-## 安全模型
+Use the repository's **Security → Report a vulnerability** private form. If that entry point
+is unavailable, contact the maintainer through the public profile and provide only a minimal
+reproduction. Do not attach real keys or production data.
 
-- 终端内容使用 AES-256-GCM 在 host 与 viewer 之间端到端加密。
-- secret 只放在 URL fragment，不会作为 HTTP 请求发送给站点服务器。
-- relay 只保存 room 状态、认证哈希、连接状态和密文转发计数。
-- 只读链接缺少输入密钥；协作链接等同于当前 shell 的写权限。
-- host 退出、在本地按 `Ctrl-]`、TTL 到期或主动结束分享时，会话销毁。
-- viewer 的 resize 被忽略，避免远端改变 host 本地终端尺寸。
+## Security model
 
-## 不是安全边界
+- Terminal content is encrypted end to end with AES-256-GCM between the host and viewer. All
+  terminals in a workspace use the same workspace key material, with session IDs separating
+  their data.
+- HKDF-SHA256 derives separate output and input keys from the secrets in the link.
+- Keys exist only in the URL fragment and are not sent to the static site server in HTTP
+  requests.
+- The relay stores room state, an authentication hash, connection state, and ciphertext
+  forwarding counts.
+- A writable link contains an input key. `--read-only` creates a watch-only link with no
+  input capability.
+- A writable viewer can switch terminals, type into every terminal, create terminals, and
+  close terminals created by the share.
+- One workspace exposes at most 24 terminals and 8 browser connections. The initial
+  standalone terminal ends only when the whole workspace ends.
+- Wave mode attaches existing terminal panes in the current Wave workspace. The browser can
+  create real Wave terminals and close panes created by the share. Wave still owns existing
+  panes.
+- Wave local RPC uses `WAVETERM_JWT`. TTYBeam does not send the token to the relay or page,
+  but a writable share exposes the real Wave shell and the remote user can print it.
+- The workspace ends when the host exits, the share is stopped locally, the TTL expires, or
+  the connection is closed. Existing Wave panes stay; Wave panes created by the share are
+  removed.
+- The current viewer does not send resize events; the host terminal size remains
+  authoritative.
+- `ttybeam wave join` stores the full link, including the fragment, in Wave's local pane
+  configuration.
+- Standalone mode manages only terminals started by TTYBeam. Wave mode uses a version-pinned
+  local RPC bridge.
 
-- TTYBeam 不是操作系统沙箱。协作者能看到并操作该 shell 能访问的一切。
-- URL fragment 能避免进入常规访问日志，但拿到完整链接的人仍然可以加入会话。
-- “端到端加密”不等于“所有内容安全”。终端里主动打印的 secret 仍会显示给 viewer。
-- 浏览器、操作系统、DNS 和恶意扩展仍属于各自的安全边界。
+## Not a security boundary
 
-## 支持版本
+- TTYBeam is not an operating-system sandbox. A writable link can see and operate everything
+  available to the source user in every shared terminal.
+- The URL fragment stays out of ordinary access logs, but anyone with the full link can join
+  the workspace.
+- End-to-end encryption protects terminal frames only. Secrets deliberately printed in a
+  terminal are shown to anyone with the link.
+- Browsers, operating systems, DNS, and malicious extensions remain their own security
+  boundaries.
 
-项目处于 `0.x` 阶段，只为最新 release 和 `main` 分支提供安全修复。
+## Supported versions
+
+The project is in `0.x`. Security fixes are provided for the latest release and the `main`
+branch.

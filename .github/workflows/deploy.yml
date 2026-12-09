@@ -1,0 +1,151 @@
+name: Deploy
+
+# Required repository secrets:
+#   CLOUDFLARE_API_TOKEN  - token scoped to the target Cloudflare account with
+#                           Pages and Workers/Durable Objects edit access
+#   CLOUDFLARE_ACCOUNT_ID - Cloudflare account ID
+#
+# Optional repository variables:
+#   CLOUDFLARE_PAGES_PROJECT   - Pages project name (default: ttybeam)
+#   TTYBEAM_VIEWER_URL         - deployed viewer URL (default: https://ttybeam.pages.dev)
+#   TTYBEAM_RELAY_HEALTH_URL   - deployed relay health URL
+#                                (default: https://ttybeam-relay.difanmu.workers.dev/healthz)
+#
+# Deployment runs only from this repository's main branch or workflow_dispatch.
+# Pull requests and forks skip all deployment jobs.
+# Add required reviewers to production-pages and production-relay environment
+# protection rules if deployments should need manual approval.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/deploy.yml"
+      - "relay/**"
+      - "site/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Check deployment configuration
+    if: github.repository == 'tigerroarm/ttybeam'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      configured: ${{ steps.secrets.outputs.configured }}
+    steps:
+      - name: Check required repository secrets
+        id: secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -n "${CLOUDFLARE_API_TOKEN:-}" ] && [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Deployment skipped::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID must be configured as repository secrets."
+          fi
+
+  pages:
+    name: Cloudflare Pages
+    needs: preflight
+    if: github.repository == 'tigerroarm/ttybeam' && needs.preflight.outputs.configured == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production-pages
+      url: ${{ vars.TTYBEAM_VIEWER_URL || 'https://ttybeam.pages.dev' }}
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'ttybeam' }}
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.171.0 pages deploy dist \
+            --project-name "$PAGES_PROJECT" \
+            --branch main \
+            --commit-hash "$GITHUB_SHA"
+      - name: Smoke-test Pages deployment
+        env:
+          VIEWER_URL: ${{ vars.TTYBEAM_VIEWER_URL || 'https://ttybeam.pages.dev' }}
+        run: |
+          set -euo pipefail
+          base="${VIEWER_URL%/}"
+          for _ in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 20 "$base/" >/dev/null \
+              && curl -fsS --max-time 20 "$base/zh/" >/dev/null; then
+              echo "Pages smoke test passed"
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
+
+  relay:
+    name: Cloudflare Workers relay
+    needs: preflight
+    if: github.repository == 'tigerroarm/ttybeam' && needs.preflight.outputs.configured == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: production-relay
+      url: ${{ vars.TTYBEAM_RELAY_HEALTH_URL || 'https://ttybeam-relay.difanmu.workers.dev/healthz' }}
+    defaults:
+      run:
+        working-directory: relay
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: relay/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - name: Deploy relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npm run deploy
+      - name: Smoke-test relay deployment
+        env:
+          RELAY_HEALTH_URL: ${{ vars.TTYBEAM_RELAY_HEALTH_URL || 'https://ttybeam-relay.difanmu.workers.dev/healthz' }}
+        run: |
+          set -euo pipefail
+          for _ in 1 2 3 4 5 6; do
+            if body="$(curl -fsS --max-time 20 "$RELAY_HEALTH_URL")" \
+              && printf '%s' "$body" | jq -e '.ok == true and .service == "ttybeam-relay"' >/dev/null; then
+              printf '%s\n' "$body"
+              echo "Relay smoke test passed"
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1

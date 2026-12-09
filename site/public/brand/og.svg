@@ -1,78 +1,101 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
-  <title id="title">TTYBeam — The same terminal, on another device</title>
-  <desc id="desc">A dark technical card with the TTYBeam wordmark, product statement, and two terminal panels showing the same PTY on a host and in a browser.</desc>
+  <title id="title">TTYBeam — Your terminal workspace, on any device</title>
+  <desc id="desc">A dark developer-tool card showing the TTYBeam wordmark and a browser terminal workspace with two Wave panels, live input, and an encrypted connection.</desc>
   <defs>
     <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-      <path d="M40 0H0V40" fill="none" stroke="#c6d1c8" stroke-opacity=".035"/>
+      <path d="M40 0H0V40" fill="none" stroke="#c6d1c8" stroke-opacity=".032"/>
     </pattern>
+    <linearGradient id="heroGlow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9be7b5" stop-opacity=".07"/>
+      <stop offset="1" stop-color="#9be7b5" stop-opacity="0"/>
+    </linearGradient>
   </defs>
 
-  <rect width="1200" height="630" fill="#0b0c0b"/>
+  <rect width="1200" height="630" fill="#0a0b0a"/>
   <rect width="1200" height="630" fill="url(#grid)"/>
+  <circle cx="1070" cy="40" r="260" fill="url(#heroGlow)"/>
 
-  <g transform="translate(72 54)">
-    <rect width="46" height="46" rx="11" fill="#111410" stroke="#384036"/>
-    <path d="M11 35 25 12h9L20 35H11Z" fill="#9be7b5"/>
-    <path d="M22 35 36 12" stroke="#e8f8ed" stroke-width="1.1" opacity=".85"/>
-    <rect x="30" y="31" width="10" height="3.2" rx="1.6" fill="#9be7b5"/>
-    <text x="60" y="29" fill="#f3f2eb" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="24" font-weight="650" letter-spacing="-.8">TTYBeam</text>
+  <g transform="translate(64 44) scale(.625)">
+    <rect x="1.25" y="1.25" width="61.5" height="61.5" rx="15.75" fill="#111410" stroke="#384036" stroke-width="1.5"/>
+    <path d="M12 45.5 31.2 12h12.4L23.4 45.5H12Z" fill="#9be7b5"/>
+    <path d="M26.8 45.5 46 12" stroke="#E8FFF3" stroke-width="1.3" stroke-linecap="round" opacity=".9"/>
+    <path d="M15.8 28.8h10.4M15.8 35.6h16" stroke="#07100B" stroke-width="2.3" stroke-linecap="round" opacity=".68"/>
+    <rect x="37.5" y="42" width="13.5" height="4.5" rx="2.25" fill="#9be7b5"/>
   </g>
+  <text x="116" y="72" fill="#f2f4ec" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="23" font-weight="660" letter-spacing="-.8">TTYBeam</text>
+
+  <text x="1136" y="69" text-anchor="end" fill="#8d978a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" letter-spacing="1.5">OPEN SOURCE · TERMINAL WORKSPACE</text>
+  <path d="M64 102h1072" stroke="#252a22"/>
+
+  <text x="64" y="164" fill="#9be7b5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" letter-spacing="2.1">REMOTE TERMINAL WORKSPACE</text>
 
   <g font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
-    <text x="72" y="180" fill="#9be7b5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" letter-spacing="2.2">OPEN SOURCE TERMINAL SHARING</text>
-    <text x="72" y="267" fill="#f3f2eb" font-size="62" font-weight="700" letter-spacing="-3.2">The same terminal,</text>
-    <text x="72" y="339" fill="#9be7b5" font-size="62" font-weight="700" letter-spacing="-3.2">on another device.</text>
-    <text x="74" y="397" fill="#b9c0b5" font-size="24" letter-spacing="-.2">Share the terminal, not the screen.</text>
+    <text x="62" y="247" fill="#f2f4ec" font-size="50" font-weight="680" letter-spacing="-2.2">Your terminal workspace,</text>
+    <text x="62" y="309" fill="#9be7b5" font-size="50" font-weight="680" letter-spacing="-2.2">on any device.</text>
   </g>
 
-  <g transform="translate(790 104)">
-    <rect width="338" height="186" rx="10" fill="#111310" stroke="#292d27"/>
-    <path d="M0 10a10 10 0 0 1 10-10h318a10 10 0 0 1 10 10v27H0V10Z" fill="#151814"/>
-    <circle cx="18" cy="18" r="4" fill="#8f5f58"/>
-    <circle cx="31" cy="18" r="4" fill="#8f7a50"/>
-    <circle cx="44" cy="18" r="4" fill="#5f8f6b"/>
-    <text x="60" y="22" fill="#9aa197" font-family="ui-monospace, Menlo, monospace" font-size="10">host · terminal</text>
-    <rect x="276" y="11" width="44" height="16" rx="4" fill="#17251c" stroke="#375344"/>
-    <text x="286" y="22" fill="#9be7b5" font-family="ui-monospace, Menlo, monospace" font-size="8">E2EE</text>
-    <g font-family="ui-monospace, Menlo, monospace" font-size="11">
-      <text x="20" y="65" fill="#6d756b">you@laptop  ~/code/api</text>
-      <text x="20" y="88" fill="#9be7b5">$</text>
-      <text x="36" y="88" fill="#f3f2eb">ttybeam share</text>
-      <text x="20" y="111" fill="#9be7b5">● Read-only link ready</text>
-      <text x="20" y="132" fill="#9aa197">https://ttybeam.pages.dev/t/8fQ2x…</text>
-      <text x="20" y="153" fill="#9aa197">mode  read-only · expires in 30m</text>
+  <text x="64" y="363" fill="#d3d8ce" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18.5" letter-spacing="-.2">Switch sessions, type, and open new terminals from a browser.</text>
+  <text x="64" y="393" fill="#8f988a" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" letter-spacing="-.1">Every shell, plus the Wave panels already running on your machine.</text>
+
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" letter-spacing=".4">
+    <rect x="64" y="442" width="144" height="32" rx="4" fill="#0e110d" stroke="#333b30"/>
+    <text x="136" y="462" text-anchor="middle" fill="#b9c0b2">AES-256-GCM</text>
+    <rect x="220" y="442" width="140" height="32" rx="4" fill="#0e110d" stroke="#333b30"/>
+    <text x="290" y="462" text-anchor="middle" fill="#b9c0b2">WAVE 0.14.5</text>
+    <rect x="372" y="442" width="132" height="32" rx="4" fill="#0e110d" stroke="#333b30"/>
+    <text x="438" y="462" text-anchor="middle" fill="#b9c0b2">SELF-HOSTABLE</text>
+  </g>
+  <text x="64" y="514" fill="#727b6d" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">Writable by default · 24 terminal sessions · 8 browser viewers</text>
+
+  <g>
+    <rect x="702" y="124" width="446" height="428" rx="12" fill="#0d0f0c" stroke="#1e231b"/>
+    <rect x="690" y="112" width="446" height="428" rx="12" fill="#10120f" stroke="#394233"/>
+    <path d="M690 124a12 12 0 0 1 12-12h422a12 12 0 0 1 12 12v26H690v-26Z" fill="#151814"/>
+    <circle cx="708" cy="130" r="3.5" fill="#8f5f58"/>
+    <circle cx="720" cy="130" r="3.5" fill="#8f7a50"/>
+    <circle cx="732" cy="130" r="3.5" fill="#5f8f6b"/>
+    <text x="748" y="134" fill="#9ba396" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9">browser · workspace</text>
+    <rect x="1036" y="120" width="82" height="20" rx="4" fill="#16221a" stroke="#375344"/>
+    <text x="1077" y="134" text-anchor="middle" fill="#9be7b5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8" letter-spacing=".6">E2EE</text>
+
+    <path d="M690 150h446v34H690z" fill="#141713"/>
+    <path d="M690 184h446" stroke="#282d25"/>
+    <path d="M690 150v34" stroke="#282d25"/>
+    <path d="M778 150v34M876 150v34M946 150v34" stroke="#282d25"/>
+    <path d="M690 150h88v34H690z" fill="#0b0d0a"/>
+    <path d="M690 150h88" stroke="#9be7b5" stroke-width="2"/>
+    <text x="703" y="172" fill="#f2f4ec" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">api</text>
+    <rect x="732" y="159" width="34" height="14" rx="3" fill="#16221a" stroke="#375344"/>
+    <text x="749" y="169" text-anchor="middle" fill="#9be7b5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="6.4">WAVE</text>
+    <text x="791" y="172" fill="#8f988a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">worker</text>
+    <rect x="838" y="159" width="34" height="14" rx="3" fill="#16221a" stroke="#375344"/>
+    <text x="855" y="169" text-anchor="middle" fill="#9be7b5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="6.4">WAVE</text>
+    <text x="889" y="172" fill="#8f988a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">shell</text>
+    <text x="959" y="172" fill="#727b6d" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8.5">+ terminal</text>
+
+    <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">
+      <text x="706" y="220" fill="#9be7b5">❯</text>
+      <text x="722" y="220" fill="#f2f4ec">ttybeam wave share</text>
+      <text x="706" y="248" fill="#9be7b5">● 2 Wave terminals connected</text>
+      <text x="706" y="276" fill="#737c70">https://ttybeam.pages.dev/t/9mQ4x…</text>
+      <text x="706" y="302" fill="#737c70">writable · expires in 30m</text>
+      <text x="706" y="340" fill="#9be7b5">❯</text>
+      <text x="722" y="340" fill="#f2f4ec">bun test</text>
+      <text x="706" y="366" fill="#9be7b5">126 passed in 1.84s</text>
+      <text x="706" y="394" fill="#9be7b5">❯</text>
+      <text x="722" y="394" fill="#f2f4ec">git status --short</text>
+      <text x="706" y="420" fill="#737c70">M src/session.ts</text>
+      <text x="706" y="446" fill="#737c70">M src/relay.ts</text>
+      <rect x="706" y="463" width="7" height="14" fill="#9be7b5"/>
     </g>
-    <text x="318" y="174" text-anchor="end" fill="#6d756b" font-family="ui-monospace, Menlo, monospace" font-size="8">host · running</text>
+
+    <path d="M690 506h446v34H690z" fill="#141713"/>
+    <path d="M690 506h446" stroke="#282d25"/>
+    <text x="706" y="527" fill="#737c70" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="7.8" letter-spacing=".4">2 VIEWERS · 2 PANELS · 120 × 32</text>
+    <text x="1120" y="527" text-anchor="end" fill="#9be7b5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="7.8" letter-spacing=".4">LIVE INPUT</text>
   </g>
 
-  <g transform="translate(790 304)">
-    <text x="169" y="-8" text-anchor="middle" fill="#9aa197" font-family="ui-monospace, Menlo, monospace" font-size="9">AES-256-GCM over WebSocket</text>
-  </g>
-
-  <g transform="translate(790 320)">
-    <rect width="338" height="204" rx="10" fill="#111310" stroke="#292d27"/>
-    <path d="M0 10a10 10 0 0 1 10-10h318a10 10 0 0 1 10 10v27H0V10Z" fill="#151814"/>
-    <circle cx="18" cy="18" r="4" fill="#8f5f58"/>
-    <circle cx="31" cy="18" r="4" fill="#8f7a50"/>
-    <circle cx="44" cy="18" r="4" fill="#5f8f6b"/>
-    <text x="60" y="22" fill="#9aa197" font-family="ui-monospace, Menlo, monospace" font-size="10">browser · viewer</text>
-    <rect x="267" y="11" width="53" height="16" rx="4" fill="#151814" stroke="#3a4037"/>
-    <text x="278" y="22" fill="#b9c0b5" font-family="ui-monospace, Menlo, monospace" font-size="8">read-only</text>
-    <g font-family="ui-monospace, Menlo, monospace" font-size="11">
-      <text x="20" y="65" fill="#6d756b">you@laptop  ~/code/api</text>
-      <text x="20" y="88" fill="#9be7b5">$</text>
-      <text x="36" y="88" fill="#f3f2eb">npm test</text>
-      <text x="20" y="111" fill="#9aa197">RUN  v2.3.1  /Users/you/code/api</text>
-      <text x="20" y="132" fill="#9be7b5">✓ session.test.ts</text>
-      <text x="20" y="153" fill="#9aa197">Tests  4 passed (4)</text>
-      <text x="20" y="176" fill="#6d756b">same PTY · scrollback · reconnect</text>
-    </g>
-    <text x="318" y="195" text-anchor="end" fill="#6d756b" font-family="ui-monospace, Menlo, monospace" font-size="8">browser viewer</text>
-  </g>
-
-  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
-    <text x="72" y="560" fill="#6d756b" font-size="12">github.com/tigerroarm/ttybeam</text>
-    <text x="1128" y="560" text-anchor="end" fill="#6d756b" font-size="12">READ-ONLY BY DEFAULT · SELF-HOSTABLE</text>
-  </g>
-  <path d="M72 588h1056" stroke="#292d27"/>
+  <path d="M64 566h1072" stroke="#252a22"/>
+  <text x="64" y="598" fill="#727b6d" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">github.com/tigerroarm/ttybeam</text>
+  <text x="1136" y="598" text-anchor="end" fill="#727b6d" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" letter-spacing=".7">CONTROL THE TERMINAL. NOT THE DESKTOP.</text>
 </svg>

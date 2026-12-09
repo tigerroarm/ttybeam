@@ -6,9 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
+	"os"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -19,7 +22,19 @@ import (
 
 const outboundQueueCapacity = 256
 
-var errOutboundBackpressure = errors.New("relay 发送队列积压，已保护本地 PTY")
+type localizedSentinel struct {
+	english string
+	chinese string
+}
+
+func (e localizedSentinel) Error() string {
+	return text(e.english, e.chinese)
+}
+
+var errOutboundBackpressure = localizedSentinel{
+	english: "relay outbound queue is full; the local PTY has been protected",
+	chinese: "中继发送队列积压，已保护本地 PTY",
+}
 
 type outboundMessage struct {
 	messageType int
@@ -29,7 +44,6 @@ type outboundMessage struct {
 type hostSession struct {
 	ws       *websocket.Conn
 	codec    *wire.Codec
-	ring     *protocol.Ring
 	material protocol.Material
 	cfg      Config
 	started  time.Time
@@ -38,37 +52,39 @@ type hostSession struct {
 	closed    atomic.Bool
 	viewerSeq *protocol.ViewerSequenceTracker
 
-	streamMu sync.Mutex
-	writeMu  sync.Mutex
-	inputMu  sync.Mutex
-	closeMu  sync.Once
-	writerMu sync.Once
+	streamMu   sync.Mutex
+	writeMu    sync.Mutex
+	inputMu    sync.Mutex
+	closeMu    sync.Once
+	writerMu   sync.Once
+	callbackMu sync.RWMutex
+	sessions   map[string]*workspaceSession
+	order      []string
+	initialID  string
+	creating   int
+	sessionSeq int
+	initialEnd chan int
 
 	outbound   chan outboundMessage
 	writerStop chan struct{}
 
-	cols      int
-	rows      int
-	title     string
-	pty       *pty.Session
 	errCh     chan error
 	outputSeq uint64
 
-	onViewers func(int)
+	onViewers  func(int)
+	createSess func(cols, rows int)
 }
 
-func newHostSession(cfg Config, material protocol.Material, codec *wire.Codec, cols, rows int, title string) *hostSession {
+func newHostSession(cfg Config, material protocol.Material, codec *wire.Codec) *hostSession {
 	return &hostSession{
 		codec:      codec,
-		ring:       protocol.NewRing(protocol.RingCapacity),
 		material:   material,
 		cfg:        cfg,
 		started:    time.Now(),
-		cols:       cols,
-		rows:       rows,
-		title:      title,
 		errCh:      make(chan error, 1),
+		initialEnd: make(chan int, 1),
 		viewerSeq:  protocol.NewViewerSequenceTracker(),
+		sessions:   make(map[string]*workspaceSession),
 		outbound:   make(chan outboundMessage, outboundQueueCapacity),
 		writerStop: make(chan struct{}),
 	}
@@ -85,9 +101,9 @@ func (h *hostSession) connect(ctx context.Context, endpoint string) error {
 	}
 	if err != nil {
 		if resp != nil {
-			return fmt.Errorf("连接 relay 失败（HTTP %s）: %w", resp.Status, err)
+			return localizedErrorf("could not connect to the relay (HTTP %s): %w", "连接中继失败（HTTP %s）: %w", resp.Status, err)
 		}
-		return fmt.Errorf("连接 relay 失败: %w", err)
+		return localizedErrorf("could not connect to the relay: %w", "连接中继失败: %w", err)
 	}
 	h.ws = conn
 	h.ws.SetReadLimit(1 << 20)
@@ -102,38 +118,38 @@ func (h *hostSession) connect(ctx context.Context, endpoint string) error {
 	}
 	if err := h.writeJSONDirect(hello); err != nil {
 		h.close()
-		return fmt.Errorf("发送 relay hello 失败: %w", err)
+		return localizedErrorf("could not send relay hello: %w", "发送中继问候消息失败: %w", err)
 	}
 
 	if err := h.ws.SetReadDeadline(time.Now().Add(10 * time.Second)); err != nil {
 		h.close()
-		return fmt.Errorf("设置 relay 握手期限失败: %w", err)
+		return localizedErrorf("could not set the relay handshake deadline: %w", "设置中继握手期限失败: %w", err)
 	}
 	messageType, payload, err := h.ws.ReadMessage()
 	if err != nil {
 		h.close()
-		return fmt.Errorf("等待 relay ready 失败: %w", err)
+		return localizedErrorf("timed out waiting for relay ready: %w", "等待中继就绪消息失败: %w", err)
 	}
 	if messageType != websocket.TextMessage {
 		h.close()
-		return fmt.Errorf("relay ready 必须是文本 JSON 消息")
+		return localizedError("relay ready must be a text JSON message", "中继就绪消息必须是文本 JSON")
 	}
 	var ready protocol.Ready
 	if err := json.Unmarshal(payload, &ready); err != nil {
 		h.close()
-		return fmt.Errorf("解析 relay ready 失败: %w", err)
+		return localizedErrorf("could not parse relay ready: %w", "解析中继就绪消息失败: %w", err)
 	}
 	if ready.V != protocol.Version || ready.T != "ready" || ready.Role != "host" {
 		h.close()
-		return fmt.Errorf("relay 未确认 host 房间")
+		return localizedError("the relay did not confirm the host room", "中继没有确认主机房间")
 	}
 	if ready.Room != "" && ready.Room != h.material.RoomID {
 		h.close()
-		return fmt.Errorf("relay ready 返回了错误的房间")
+		return localizedError("relay ready returned the wrong room", "中继就绪消息返回了错误的房间")
 	}
 	if err := h.ws.SetReadDeadline(time.Time{}); err != nil {
 		h.close()
-		return fmt.Errorf("清除 relay 读取期限失败: %w", err)
+		return localizedErrorf("could not clear the relay read deadline: %w", "清除中继读取期限失败: %w", err)
 	}
 	return nil
 }
@@ -148,7 +164,7 @@ func (h *hostSession) startWriter() {
 				case message := <-h.outbound:
 					if err := h.writeMessageDirect(message.messageType, message.payload); err != nil {
 						if !h.closed.Load() {
-							h.report(fmt.Errorf("发送 relay 消息失败: %w", err))
+							h.report(localizedErrorf("could not send a relay message: %w", "发送中继消息失败: %w", err))
 						}
 						return
 					}
@@ -158,10 +174,41 @@ func (h *hostSession) startWriter() {
 	})
 }
 
-func (h *hostSession) setPTY(session *pty.Session) {
-	h.inputMu.Lock()
-	h.pty = session
-	h.inputMu.Unlock()
+func (h *hostSession) addInitialSession(session *workspaceSession) error {
+	h.streamMu.Lock()
+	defer h.streamMu.Unlock()
+	if h.initialID != "" {
+		return errors.New("initial session already exists")
+	}
+	session.initial = true
+	h.sessions[session.id] = session
+	h.order = append(h.order, session.id)
+	h.initialID = session.id
+	return nil
+}
+
+func (h *hostSession) addSession(session *workspaceSession) error {
+	h.streamMu.Lock()
+	defer h.streamMu.Unlock()
+	if len(h.sessions) >= maxWorkspaceSessions {
+		return localizedErrorf("a workspace can contain at most %d terminals", "工作区最多包含 %d 个终端", maxWorkspaceSessions)
+	}
+	if _, exists := h.sessions[session.id]; exists {
+		return errors.New("session already exists")
+	}
+	h.sessions[session.id] = session
+	h.order = append(h.order, session.id)
+	return nil
+}
+
+func (h *hostSession) initialSessionID() string {
+	h.streamMu.Lock()
+	defer h.streamMu.Unlock()
+	return h.initialID
+}
+
+func (h *hostSession) InitialEnded() <-chan int {
+	return h.initialEnd
 }
 
 func (h *hostSession) Errors() <-chan error {
@@ -169,7 +216,15 @@ func (h *hostSession) Errors() <-chan error {
 }
 
 func (h *hostSession) setViewerCallback(callback func(int)) {
+	h.callbackMu.Lock()
+	defer h.callbackMu.Unlock()
 	h.onViewers = callback
+}
+
+func (h *hostSession) setCreateSessionCallback(callback func(cols, rows int)) {
+	h.callbackMu.Lock()
+	defer h.callbackMu.Unlock()
+	h.createSess = callback
 }
 
 func (h *hostSession) readLoop() {
@@ -177,7 +232,7 @@ func (h *hostSession) readLoop() {
 		messageType, payload, err := h.ws.ReadMessage()
 		if err != nil {
 			if !h.closed.Load() {
-				h.report(fmt.Errorf("relay 连接已断开: %w", err))
+				h.report(localizedErrorf("relay connection closed: %w", "中继连接已断开: %w", err))
 			}
 			return
 		}
@@ -215,23 +270,25 @@ func (h *hostSession) handleControl(payload []byte) {
 			h.handleViewerLeave(message.ViewerID)
 		}
 	case "error":
-		h.report(fmt.Errorf("relay 拒绝会话 %s: %s", message.Code, message.Message))
+		h.report(localizedErrorf("relay rejected the session %s: %s", "中继拒绝会话 %s: %s", message.Code, message.Message))
 	}
 }
 
 func (h *hostSession) handleViewerJoin(viewerID, _ string) {
 	if !h.viewerSeq.Join(viewerID) {
-		h.report(fmt.Errorf("viewer 身份表已满或收到重复身份，已拒绝新连接"))
+		h.report(localizedError(
+			"the viewer identity table is full or contains a duplicate; the new connection was rejected",
+			"viewer 身份表已满或收到重复身份，已拒绝新连接"))
 		return
 	}
 	h.streamMu.Lock()
 	viewers := h.viewers.Add(1)
-	err := h.sendMetaSnapshotLocked(viewerID)
+	err := h.sendWorkspaceLocked(viewerID)
 	h.streamMu.Unlock()
 
 	h.notifyViewers(viewers)
 	if err != nil {
-		h.report(fmt.Errorf("向新 viewer 发送快照失败: %w", err))
+		h.report(localizedErrorf("could not send the workspace snapshot to the new viewer: %w", "向新 viewer 发送工作区快照失败: %w", err))
 	}
 }
 
@@ -254,67 +311,313 @@ func (h *hostSession) handleViewerLeave(viewerID string) {
 }
 
 func (h *hostSession) notifyViewers(viewers int32) {
-	if h.onViewers != nil {
-		h.onViewers(int(viewers))
+	h.callbackMu.RLock()
+	callback := h.onViewers
+	h.callbackMu.RUnlock()
+	if callback != nil {
+		callback(int(viewers))
 	}
 }
 
-func (h *hostSession) publishPTY(chunk []byte) error {
-	h.streamMu.Lock()
-	defer h.streamMu.Unlock()
-
-	h.ring.Write(chunk)
-	if h.viewers.Load() <= 0 || h.closed.Load() {
-		return nil
+func (h *hostSession) serveSession(session *workspaceSession, localOut io.Writer) {
+	if session.backend == nil {
+		return
 	}
-	return h.sendOutputJSONLocked(protocol.NewTerm(chunk))
-}
-
-func (h *hostSession) resize(cols, rows int) error {
-	h.streamMu.Lock()
-	defer h.streamMu.Unlock()
-
-	h.cols = cols
-	h.rows = rows
-	if h.viewers.Load() <= 0 || h.closed.Load() {
-		return nil
-	}
-	return h.sendOutputJSONLocked(h.metaLocked())
-}
-
-func (h *hostSession) sendMetaSnapshotLocked(viewerID string) error {
-	if h.closed.Load() {
-		return net.ErrClosed
-	}
-	if err := h.sendDirectedOutputJSONLocked(viewerID, h.metaLocked()); err != nil {
-		return err
-	}
-	for _, snapshot := range protocol.SnapshotChunks(h.ring.Snapshot()) {
-		if err := h.sendDirectedOutputJSONLocked(viewerID, snapshot); err != nil {
-			return err
+	buffer := make([]byte, 32*1024)
+	for {
+		n, err := session.backend.Read(buffer)
+		if n > 0 {
+			chunk := append([]byte(nil), buffer[:n]...)
+			if localOut != nil {
+				if _, writeErr := localOut.Write(chunk); writeErr != nil {
+					h.report(localizedErrorf("could not write to the local terminal: %w", "写入本地终端失败: %w", writeErr))
+				}
+			}
+			if publishErr := h.publishSession(session.id, chunk); publishErr != nil {
+				h.report(publishErr)
+			}
+		}
+		if err != nil {
+			if !errors.Is(err, io.EOF) && !errors.Is(err, syscall.EIO) {
+				h.report(localizedErrorf("could not read PTY %s: %w", "读取 PTY %s 失败: %w", session.id, err))
+			}
+			break
 		}
 	}
-	return nil
+
+	code := session.backend.Wait()
+	h.finishSession(session, code)
+	if session.initial {
+		select {
+		case h.initialEnd <- code:
+		default:
+		}
+	}
 }
 
-func (h *hostSession) sendExit(code int) {
+func (h *hostSession) publishSession(sid string, chunk []byte) error {
+	h.streamMu.Lock()
+	defer h.streamMu.Unlock()
+
+	session := h.sessions[sid]
+	if session == nil || session.closed {
+		return nil
+	}
+	session.ring.Write(chunk)
+	if h.viewers.Load() <= 0 || h.closed.Load() {
+		return nil
+	}
+	return h.sendOutputJSONLocked(protocol.NewTerm(sid, chunk))
+}
+
+func (h *hostSession) resizeSession(sid string, cols, rows int) error {
+	h.streamMu.Lock()
+	defer h.streamMu.Unlock()
+
+	session := h.sessions[sid]
+	if session == nil || session.closed {
+		return fmt.Errorf("session not found")
+	}
+	if session.backend == nil {
+		return fmt.Errorf("session backend not available")
+	}
+	if err := session.backend.Resize(cols, rows); err != nil {
+		return err
+	}
+	session.cols = cols
+	session.rows = rows
+	if h.viewers.Load() <= 0 || h.closed.Load() {
+		return nil
+	}
+	return h.sendOutputJSONLocked(h.metaLocked(session))
+}
+
+func (h *hostSession) resizeInitial(cols, rows int) error {
+	h.streamMu.Lock()
+	sid := h.initialID
+	h.streamMu.Unlock()
+	if sid == "" {
+		return fmt.Errorf("initial session not found")
+	}
+	return h.resizeSession(sid, cols, rows)
+}
+
+func (h *hostSession) createRemoteSession(cols, rows int) {
+	h.streamMu.Lock()
+	if h.closed.Load() {
+		h.streamMu.Unlock()
+		return
+	}
+	if len(h.sessions)+h.creating >= maxWorkspaceSessions {
+		h.streamMu.Unlock()
+		h.sendSessionError(text(
+			fmt.Sprintf("This workspace already has the maximum of %d terminals.", maxWorkspaceSessions),
+			fmt.Sprintf("会话数量已达上限（最多 %d 个）。", maxWorkspaceSessions)))
+		return
+	}
+	h.creating++
+	h.sessionSeq++
+	number := h.sessionSeq + 1
+	title := fmt.Sprintf(text("Terminal %d", "终端 %d"), number)
+	h.streamMu.Unlock()
+
+	terminal, err := pty.Open(defaultCommand(), os.Environ(), pty.SizeFromInts(cols, rows))
+	if err != nil {
+		h.streamMu.Lock()
+		h.creating--
+		h.streamMu.Unlock()
+		h.sendSessionError(text(
+			fmt.Sprintf("Could not create a terminal: %v", err),
+			fmt.Sprintf("创建终端失败：%v", err)))
+		return
+	}
+
+	session, err := newWorkspaceSession(title, terminal, cols, rows, false)
+	if err != nil {
+		_ = terminal.Kill()
+		_ = terminal.Close()
+		h.streamMu.Lock()
+		h.creating--
+		h.streamMu.Unlock()
+		h.sendSessionError(err.Error())
+		return
+	}
+
+	h.streamMu.Lock()
+	h.creating--
+	if h.closed.Load() {
+		h.streamMu.Unlock()
+		_ = terminal.Kill()
+		_ = terminal.Close()
+		return
+	}
+	h.sessions[session.id] = session
+	h.order = append(h.order, session.id)
+	if h.viewers.Load() > 0 {
+		if err := h.sendOutputJSONLocked(protocol.SessionEvent{
+			T:       "session",
+			Event:   "add",
+			Session: sessionInfoPointer(session),
+		}); err != nil {
+			h.report(localizedErrorf("could not announce the new terminal: %w", "广播新终端失败: %w", err))
+		}
+		if err := h.sendOutputJSONLocked(h.metaLocked(session)); err != nil {
+			h.report(localizedErrorf("could not announce the new terminal metadata: %w", "广播新终端信息失败: %w", err))
+		}
+	}
+	h.streamMu.Unlock()
+
+	go h.serveSession(session, nil)
+}
+
+func sessionInfoPointer(session *workspaceSession) *protocol.SessionInfo {
+	info := session.info()
+	return &info
+}
+
+func (h *hostSession) closeRemoteSession(sid string) {
+	h.streamMu.Lock()
+	session := h.sessions[sid]
+	if session == nil || session.closed {
+		h.streamMu.Unlock()
+		return
+	}
+	if session.initial {
+		h.streamMu.Unlock()
+		h.sendSessionError(text(
+			"The initial terminal cannot be closed remotely. Ending the share closes the whole workspace.",
+			"主终端不能从远程单独关闭；结束分享会关闭整个工作区。"))
+		return
+	}
+	if !session.closable {
+		h.streamMu.Unlock()
+		h.sendSessionError(text(
+			"This terminal belongs to an existing Wave pane and cannot be closed remotely.",
+			"这个终端来自 Wave 现有面板，不能从远程单独关闭。"))
+		return
+	}
+	h.streamMu.Unlock()
+	if session.backend != nil {
+		_ = session.backend.Terminate()
+	}
+}
+
+func (h *hostSession) finishSession(session *workspaceSession, code int) {
+	h.streamMu.Lock()
+	if session.closed {
+		h.streamMu.Unlock()
+		return
+	}
+	session.closed = true
+	delete(h.sessions, session.id)
+	for index, sid := range h.order {
+		if sid == session.id {
+			h.order = append(h.order[:index], h.order[index+1:]...)
+			break
+		}
+	}
+	if h.viewers.Load() > 0 && !h.closed.Load() {
+		if err := h.sendOutputJSONLocked(protocol.NewExit(session.id, code)); err != nil {
+			h.report(localizedErrorf("could not send the terminal exit status: %w", "发送终端退出状态失败: %w", err))
+		}
+		if err := h.sendOutputJSONLocked(protocol.SessionEvent{
+			T:       "session",
+			Event:   "remove",
+			Session: sessionInfoPointer(session),
+		}); err != nil {
+			h.report(localizedErrorf("could not announce the closed terminal: %w", "广播终端关闭失败: %w", err))
+		}
+	}
+	h.streamMu.Unlock()
+
+	if session.backend != nil {
+		_ = session.backend.Close()
+	}
+}
+
+func (h *hostSession) sendSessionError(message string) {
 	h.streamMu.Lock()
 	defer h.streamMu.Unlock()
 	if h.closed.Load() || h.viewers.Load() <= 0 {
 		return
 	}
-	if err := h.sendOutputJSONLocked(protocol.NewExit(code)); err != nil {
-		h.report(fmt.Errorf("发送退出状态失败: %w", err))
+	if err := h.sendOutputJSONLocked(protocol.SessionEvent{
+		T:       "session",
+		Event:   "error",
+		Message: message,
+	}); err != nil {
+		h.report(localizedErrorf("could not send the workspace error: %w", "发送工作区错误失败: %w", err))
 	}
 }
 
-func (h *hostSession) metaLocked() protocol.Meta {
-	remaining := h.cfg.TTL - time.Since(h.started)
-	ttlSeconds := 0
-	if remaining > 0 {
-		ttlSeconds = int((remaining + time.Second - 1) / time.Second)
+func (h *hostSession) sendWorkspaceEnd(reason string) {
+	h.streamMu.Lock()
+	defer h.streamMu.Unlock()
+	if h.closed.Load() || h.viewers.Load() <= 0 {
+		return
 	}
-	return protocol.NewMeta(h.cols, h.rows, h.title, ttlSeconds, h.cfg.Writable)
+	if err := h.sendOutputJSONLocked(protocol.SessionEvent{
+		T:       "session",
+		Event:   "ended",
+		Message: reason,
+	}); err != nil {
+		h.report(localizedErrorf("could not send the workspace ended state: %w", "发送工作区结束状态失败: %w", err))
+	}
+}
+
+func (h *hostSession) sendWorkspaceLocked(viewerID string) error {
+	if h.closed.Load() {
+		return net.ErrClosed
+	}
+	workspace := protocol.Workspace{
+		T:        "workspace",
+		Name:     h.cfg.Name,
+		Writable: h.cfg.Writable,
+		TTL:      h.ttlSecondsLocked(),
+		Sessions: make([]protocol.SessionInfo, 0, len(h.order)),
+	}
+	for _, sid := range h.order {
+		if session := h.sessions[sid]; session != nil && !session.closed {
+			workspace.Sessions = append(workspace.Sessions, session.info())
+		}
+	}
+	if err := h.sendDirectedOutputJSONLocked(viewerID, workspace); err != nil {
+		return err
+	}
+	for _, info := range workspace.Sessions {
+		session := h.sessions[info.ID]
+		if session == nil {
+			continue
+		}
+		if err := h.sendDirectedOutputJSONLocked(viewerID, h.metaLocked(session)); err != nil {
+			return err
+		}
+		for _, snapshot := range protocol.SnapshotChunks(session.id, session.ring.Snapshot()) {
+			if err := h.sendDirectedOutputJSONLocked(viewerID, snapshot); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (h *hostSession) metaLocked(session *workspaceSession) protocol.Meta {
+	return protocol.NewMeta(
+		session.id,
+		session.cols,
+		session.rows,
+		session.title,
+		h.ttlSecondsLocked(),
+		h.cfg.Writable,
+	)
+}
+
+func (h *hostSession) ttlSecondsLocked() int {
+	remaining := h.cfg.TTL - time.Since(h.started)
+	if remaining <= 0 {
+		return 0
+	}
+	return int((remaining + time.Second - 1) / time.Second)
 }
 
 func (h *hostSession) sendOutputJSONLocked(message any) error {
@@ -361,23 +664,69 @@ func (h *hostSession) handleViewerFrame(frame []byte) {
 		return
 	}
 	var message struct {
-		T string `json:"t"`
-		D string `json:"d"`
+		T      string `json:"t"`
+		Action string `json:"action"`
+		SID    string `json:"sid"`
+		D      string `json:"d"`
+		Cols   int    `json:"cols"`
+		Rows   int    `json:"rows"`
 	}
-	if err := json.Unmarshal(plaintext, &message); err != nil || message.T != "input" || message.D == "" {
+	if err := json.Unmarshal(plaintext, &message); err != nil {
 		return
 	}
-	raw, err := base64.StdEncoding.DecodeString(message.D)
-	if err != nil || len(raw) == 0 || len(raw) > wire.MaxInputChunkBytes {
+
+	switch message.T {
+	case "input":
+		raw, err := base64.StdEncoding.DecodeString(message.D)
+		if err != nil || len(raw) == 0 || len(raw) > wire.MaxInputChunkBytes {
+			return
+		}
+		h.writeSessionInput(message.SID, raw)
+	case "control":
+		h.handleRemoteControl(message.Action, message.SID, message.Cols, message.Rows)
+	}
+}
+
+func (h *hostSession) writeSessionInput(sid string, raw []byte) {
+	h.streamMu.Lock()
+	session := h.sessions[sid]
+	h.streamMu.Unlock()
+	if session == nil || session.closed {
 		return
 	}
 
 	h.inputMu.Lock()
 	defer h.inputMu.Unlock()
-	if h.pty == nil {
-		return
+	if session.backend != nil {
+		_, _ = session.backend.Write(raw)
 	}
-	_, _ = h.pty.Write(raw)
+}
+
+func (h *hostSession) handleRemoteControl(action, sid string, cols, rows int) {
+	switch action {
+	case "create":
+		cols = clampDimension(cols, 20, 320, 100)
+		rows = clampDimension(rows, 5, 160, 32)
+		h.callbackMu.RLock()
+		callback := h.createSess
+		h.callbackMu.RUnlock()
+		if callback != nil {
+			callback(cols, rows)
+		} else {
+			h.createRemoteSession(cols, rows)
+		}
+	case "close":
+		h.closeRemoteSession(sid)
+	default:
+		h.sendSessionError(text("Unsupported terminal action.", "不支持的终端操作。"))
+	}
+}
+
+func clampDimension(value, minimum, maximum, fallback int) int {
+	if value < minimum || value > maximum {
+		return fallback
+	}
+	return value
 }
 
 func (h *hostSession) writeJSONDirect(value any) error {
@@ -431,9 +780,29 @@ func (h *hostSession) report(err error) {
 	}
 }
 
+func (h *hostSession) closeSessions() {
+	h.streamMu.Lock()
+	sessions := make([]*workspaceSession, 0, len(h.sessions))
+	for _, session := range h.sessions {
+		sessions = append(sessions, session)
+	}
+	h.sessions = make(map[string]*workspaceSession)
+	h.order = nil
+	h.streamMu.Unlock()
+
+	for _, session := range sessions {
+		if session == nil || session.backend == nil {
+			continue
+		}
+		_ = session.backend.Terminate()
+		_ = session.backend.Close()
+	}
+}
+
 func (h *hostSession) close() {
 	h.closeMu.Do(func() {
 		h.closed.Store(true)
+		h.closeSessions()
 		close(h.writerStop)
 		if h.ws != nil {
 			deadline := time.Now().Add(time.Second)

@@ -16,6 +16,22 @@ type Size struct {
 	Rows uint16
 }
 
+const maxDimension = 1<<16 - 1
+
+func SizeFromInts(cols, rows int) Size {
+	return Size{
+		Cols: clampDimension(cols, 80),
+		Rows: clampDimension(rows, 24),
+	}
+}
+
+func clampDimension(value int, fallback uint16) uint16 {
+	if value <= 0 || value > maxDimension {
+		return fallback
+	}
+	return uint16(value) // #nosec G115 -- value is bounds-checked above.
+}
+
 type Session struct {
 	cmd  *exec.Cmd
 	file *os.File
@@ -30,7 +46,7 @@ func Open(argv, environment []string, size Size) (*Session, error) {
 	}
 	environment = setEnv(environment, "TERM", "xterm-256color")
 
-	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd := exec.Command(argv[0], argv[1:]...) // #nosec G204 -- TTYBeam runs the command requested by its user.
 	cmd.Env = environment
 	file, err := creackpty.Start(cmd)
 	if err != nil {
@@ -40,8 +56,8 @@ func Open(argv, environment []string, size Size) (*Session, error) {
 	session := &Session{cmd: cmd, file: file}
 	if size.Cols > 0 && size.Rows > 0 {
 		if err := session.Resize(size); err != nil {
-			file.Close()
-			cmd.Process.Kill()
+			_ = file.Close()
+			_ = cmd.Process.Kill()
 			return nil, err
 		}
 	}
@@ -126,7 +142,7 @@ func TerminalSize(file *os.File) Size {
 	if err != nil || cols <= 0 || rows <= 0 {
 		return Size{Cols: 80, Rows: 24}
 	}
-	return Size{Cols: uint16(cols), Rows: uint16(rows)}
+	return SizeFromInts(cols, rows)
 }
 
 func IsTerminal(file *os.File) bool {

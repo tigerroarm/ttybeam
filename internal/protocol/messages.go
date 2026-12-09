@@ -38,6 +38,7 @@ type ErrorMessage struct {
 
 type Meta struct {
 	T        string `json:"t"`
+	SID      string `json:"sid"`
 	Cols     int    `json:"cols"`
 	Rows     int    `json:"rows"`
 	Title    string `json:"title"`
@@ -47,24 +48,28 @@ type Meta struct {
 
 type Snapshot struct {
 	T    string `json:"t"`
+	SID  string `json:"sid"`
 	Seq  int    `json:"seq"`
 	Last bool   `json:"last"`
 	D    string `json:"d"`
 }
 
 type Term struct {
-	T string `json:"t"`
-	D string `json:"d"`
+	T   string `json:"t"`
+	SID string `json:"sid"`
+	D   string `json:"d"`
 }
 
 type Exit struct {
 	T    string `json:"t"`
+	SID  string `json:"sid"`
 	Code int    `json:"code"`
 }
 
 type Input struct {
-	T string `json:"t"`
-	D string `json:"d"`
+	T   string `json:"t"`
+	SID string `json:"sid"`
+	D   string `json:"d"`
 }
 
 type Ping struct {
@@ -72,9 +77,42 @@ type Ping struct {
 	TS int64  `json:"ts"`
 }
 
-func NewMeta(cols, rows int, title string, ttl int, writable bool) Meta {
+type SessionInfo struct {
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	Cols     int    `json:"cols"`
+	Rows     int    `json:"rows"`
+	Closable bool   `json:"closable,omitempty"`
+	Kind     string `json:"kind,omitempty"`
+}
+
+type Workspace struct {
+	T        string        `json:"t"`
+	Name     string        `json:"name,omitempty"`
+	Writable bool          `json:"writable"`
+	TTL      int           `json:"ttl"`
+	Sessions []SessionInfo `json:"sessions"`
+}
+
+type SessionEvent struct {
+	T       string       `json:"t"`
+	Event   string       `json:"event"`
+	Session *SessionInfo `json:"session,omitempty"`
+	Message string       `json:"message,omitempty"`
+}
+
+type Control struct {
+	T      string `json:"t"`
+	Action string `json:"action"`
+	SID    string `json:"sid,omitempty"`
+	Cols   int    `json:"cols,omitempty"`
+	Rows   int    `json:"rows,omitempty"`
+}
+
+func NewMeta(sid string, cols, rows int, title string, ttl int, writable bool) Meta {
 	return Meta{
 		T:        "meta",
+		SID:      sid,
 		Cols:     cols,
 		Rows:     rows,
 		Title:    title,
@@ -85,9 +123,10 @@ func NewMeta(cols, rows int, title string, ttl int, writable bool) Meta {
 
 const SnapshotChunkBytes = 24 * 1024
 
-func NewSnapshot(seq int, last bool, raw []byte) Snapshot {
+func NewSnapshot(sid string, seq int, last bool, raw []byte) Snapshot {
 	return Snapshot{
 		T:    "snapshot",
+		SID:  sid,
 		Seq:  seq,
 		Last: last,
 		D:    base64.StdEncoding.EncodeToString(raw),
@@ -96,9 +135,9 @@ func NewSnapshot(seq int, last bool, raw []byte) Snapshot {
 
 // SnapshotChunks splits one replay buffer into ordered wire frames. An empty
 // replay still emits a single terminal chunk so viewers can finish cleanly.
-func SnapshotChunks(raw []byte) []Snapshot {
+func SnapshotChunks(sid string, raw []byte) []Snapshot {
 	if len(raw) == 0 {
-		return []Snapshot{NewSnapshot(0, true, nil)}
+		return []Snapshot{NewSnapshot(sid, 0, true, nil)}
 	}
 	count := (len(raw) + SnapshotChunkBytes - 1) / SnapshotChunkBytes
 	chunks := make([]Snapshot, 0, count)
@@ -107,21 +146,21 @@ func SnapshotChunks(raw []byte) []Snapshot {
 		if end > len(raw) {
 			end = len(raw)
 		}
-		chunks = append(chunks, NewSnapshot(seq, end == len(raw), raw[offset:end]))
+		chunks = append(chunks, NewSnapshot(sid, seq, end == len(raw), raw[offset:end]))
 	}
 	return chunks
 }
 
-func NewTerm(raw []byte) Term {
-	return Term{T: "term", D: base64.StdEncoding.EncodeToString(raw)}
+func NewTerm(sid string, raw []byte) Term {
+	return Term{T: "term", SID: sid, D: base64.StdEncoding.EncodeToString(raw)}
 }
 
-func NewExit(code int) Exit {
-	return Exit{T: "exit", Code: code}
+func NewExit(sid string, code int) Exit {
+	return Exit{T: "exit", SID: sid, Code: code}
 }
 
-func NewInput(raw []byte) Input {
-	return Input{T: "input", D: base64.StdEncoding.EncodeToString(raw)}
+func NewInput(sid string, raw []byte) Input {
+	return Input{T: "input", SID: sid, D: base64.StdEncoding.EncodeToString(raw)}
 }
 
 func DecodeData(encoded string) ([]byte, error) {

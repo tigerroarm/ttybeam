@@ -4,17 +4,25 @@ export const siteConfig = {
   githubRepo: "https://github.com/tigerroarm/ttybeam",
   readme: "https://github.com/tigerroarm/ttybeam/blob/main/README.md",
   docs: {
-    quickstart: "https://github.com/tigerroarm/ttybeam/blob/main/docs/quickstart.md",
-    security: "https://github.com/tigerroarm/ttybeam/blob/main/docs/security.md",
-    selfHosting: "https://github.com/tigerroarm/ttybeam/blob/main/docs/self-hosting.md",
-    faq: "https://github.com/tigerroarm/ttybeam/blob/main/docs/faq.md",
-    wave: "https://github.com/tigerroarm/ttybeam/blob/main/docs/wave.md",
+    quickstart: "/docs/en/quickstart/",
+    security: "/docs/en/security/",
+    selfHosting: "/docs/en/self-hosting/",
+    faq: "/docs/en/faq/",
+    wave: "/docs/en/wave/",
+  },
+  docsZh: {
+    quickstart: "/docs/quickstart/",
+    security: "/docs/security/",
+    selfHosting: "/docs/self-hosting/",
+    faq: "/docs/faq/",
+    wave: "/docs/wave/",
   },
   commands: {
     brewInstall: "brew install tigerroarm/tap/ttybeam",
     curlInstall:
       "curl -fsSL https://raw.githubusercontent.com/tigerroarm/ttybeam/main/install.sh | sh",
     share: "ttybeam share",
-    shareWritable: "ttybeam share --writable",
+    waveShare: "ttybeam wave share",
+    waveJoin: "ttybeam wave join <url> --split right",
   },
 } as const;

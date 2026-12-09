@@ -1,5 +1,5 @@
 export const PROTOCOL_VERSION = 1 as const;
-export const RELAY_VERSION = "0.1.0";
+export const RELAY_VERSION = "0.2.0";
 
 export const DEFAULT_TTL_SECONDS = 1_800;
 export const MAX_TTL_SECONDS = 7_200;

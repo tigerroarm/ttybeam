@@ -12,6 +12,7 @@ const INPUT_INFO = "ttybeam/v1/input";
 const AAD_PREFIX = "ttybeam/v1/";
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+={0,2}$/;
 const VIEWER_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
+const WORKSPACE_SESSION_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
 const ROOM_BYTES = 12;
 const SECRET_BYTES = 32;
 const NONCE_BYTES = 12;
@@ -51,8 +52,25 @@ export interface SessionKeys {
 }
 
 export interface HostFrame {
-  t: "meta" | "snapshot" | "term" | "exit" | string;
+  t: "workspace" | "session" | "meta" | "snapshot" | "term" | "exit" | string;
   [key: string]: unknown;
+}
+
+export interface WorkspaceSessionSummary {
+  id: string;
+  title: string;
+  cols: number;
+  rows: number;
+  closable?: boolean;
+  kind?: string;
+}
+
+export interface WorkspaceFrame extends HostFrame {
+  t: "workspace";
+  name?: string;
+  writable: boolean;
+  ttl: number;
+  sessions: WorkspaceSessionSummary[];
 }
 
 export interface SnapshotChunk {
@@ -120,6 +138,10 @@ export function bytesToBase64(bytes: Uint8Array): string {
 
 export function isViewerId(value: string): boolean {
   return VIEWER_ID_PATTERN.test(value);
+}
+
+export function isWorkspaceSessionId(value: string): boolean {
+  return WORKSPACE_SESSION_ID_PATTERN.test(value);
 }
 
 export function viewerURLWithoutFragment(pathname: string, search: string): string {
@@ -269,6 +291,10 @@ export function parseViewerSession(
       mode: inSecret ? "write" : "read",
     },
   };
+}
+
+export function isWaveEmbeddedViewer(search: string): boolean {
+  return new URLSearchParams(search).get("embed") === "wave";
 }
 
 export function normalizeRelayUrl(configuredUrl: string, roomId: string): string {
@@ -546,11 +572,43 @@ export async function openHostFrame(
   return { targeted, seq, payload: parsed as HostFrame };
 }
 
-export function buildInputFramePayload(text: string): { t: "input"; d: string } {
+export function buildInputFramePayload(sid: string, text: string): { t: "input"; sid: string; d: string } {
+  if (!isWorkspaceSessionId(sid)) {
+    throw new Error("invalid_session_id");
+  }
   return {
     t: "input",
+    sid,
     d: bytesToBase64(textEncoder.encode(text)),
   };
+}
+
+export function buildCreateSessionPayload(
+  cols: number,
+  rows: number,
+): { t: "control"; action: "create"; cols: number; rows: number } {
+  return {
+    t: "control",
+    action: "create",
+    cols: clampDimension(cols, 20, 320, 100),
+    rows: clampDimension(rows, 5, 160, 32),
+  };
+}
+
+export function buildCloseSessionPayload(
+  sid: string,
+): { t: "control"; action: "close"; sid: string } {
+  if (!isWorkspaceSessionId(sid)) {
+    throw new Error("invalid_session_id");
+  }
+  return { t: "control", action: "close", sid };
+}
+
+function clampDimension(value: number, minimum: number, maximum: number, fallback: number): number {
+  if (!Number.isFinite(value)) {
+    return fallback;
+  }
+  return Math.max(minimum, Math.min(maximum, Math.round(value)));
 }
 
 /**

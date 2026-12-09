@@ -6,40 +6,41 @@
     <meta name="theme-color" content="#0b0c0b" />
     <meta
       name="description"
-      content="TTYBeam turns a new terminal session into an encrypted link. While the host keeps running, open the same PTY in a browser on another laptop or phone. Read-only by default, end-to-end encrypted, self-hostable."
+      content="TTYBeam opens the same terminal workspace in a browser or a second Wave window. Switch sessions, type commands, and create terminals on the live shells that stay on your machine."
     />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="{{SITE_URL}}/" />
     <meta property="og:site_name" content="TTYBeam" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:locale:alternate" content="zh_CN" />
-    <meta property="og:title" content="TTYBeam — The same terminal, on another device" />
+    <meta property="og:title" content="TTYBeam — Control your terminal, not your desktop" />
     <meta
       property="og:description"
-      content="Start a new terminal session and open the same PTY in a browser on another device. Share the terminal, not the screen."
+      content="Use the same live terminal workspace from a browser or a second Wave window. Works standalone and with existing Wave Terminal panels."
     />
     <meta property="og:image" content="{{SITE_URL}}/brand/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="TTYBeam terminal panels showing the same PTY on a host and in a browser."
+      content="TTYBeam workspace with several terminal sessions and an end-to-end encrypted connection."
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="TTYBeam — The same terminal, on another device" />
+    <meta name="twitter:title" content="TTYBeam — Control your terminal, not your desktop" />
     <meta
       name="twitter:description"
-      content="Share a terminal, not the screen. Read-only by default. End-to-end encrypted."
+      content="One encrypted link to the same live terminal workspace. Built for browsers and Wave Terminal."
     />
     <meta name="twitter:image" content="{{SITE_URL}}/brand/og.png" />
     <meta
       name="twitter:image:alt"
-      content="TTYBeam terminal panels showing the same PTY on a host and in a browser."
+      content="TTYBeam workspace with several terminal sessions and an end-to-end encrypted connection."
     />
     <link rel="alternate" hreflang="en" href="{{SITE_URL}}/" />
     <link rel="alternate" hreflang="zh-CN" href="{{SITE_URL}}/zh/" />
     <link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/" />
     <link rel="canonical" href="{{SITE_URL}}/" />
-    <title>TTYBeam — The same terminal, on another device</title>
+    <title>TTYBeam — Control your terminal, not your desktop</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="stylesheet" href="/src/home.css" />
@@ -68,18 +69,20 @@
         <rect x="5" y="10" width="14" height="11" rx="3" />
         <path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10M12 14v3" />
       </symbol>
+      <symbol id="icon-cells" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M9 4v16M9 12h12" />
+      </symbol>
+      <symbol id="icon-wave" viewBox="0 0 24 24">
+        <path d="M3 15c3.5 0 4-9 7.5-9S14 18 17.5 18 21 9 21 9" />
+      </symbol>
+      <symbol id="icon-phone" viewBox="0 0 24 24">
+        <rect x="6" y="2.5" width="12" height="19" rx="3" />
+        <path d="M10 18.5h4" />
+      </symbol>
       <symbol id="icon-terminal" viewBox="0 0 24 24">
-        <rect x="3" y="4" width="18" height="16" rx="3" />
+        <rect x="3" y="4" width="18" height="16" rx="2" />
         <path d="m7 9 3 3-3 3M13 15h4" />
-      </symbol>
-      <symbol id="icon-globe" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M3.5 9h17M3.5 15h17M12 3c2.5 2.5 3.7 5.5 3.7 9S14.5 18.5 12 21c-2.5-2.5-3.7-5.5-3.7-9S9.5 5.5 12 3Z" />
-      </symbol>
-      <symbol id="icon-server" viewBox="0 0 24 24">
-        <rect x="3" y="3" width="18" height="7" rx="2" />
-        <rect x="3" y="14" width="18" height="7" rx="2" />
-        <path d="M7 6.5h.01M7 17.5h.01M11 6.5h4M11 17.5h4" />
       </symbol>
       <symbol id="icon-warn" viewBox="0 0 24 24">
         <path d="M10.3 4.2 2.5 18a2 2 0 0 0 1.8 3h15.4a2 2 0 0 0 1.8-3L13.7 4.2a2 2 0 0 0-3.4 0Z" />
@@ -90,10 +93,6 @@
       </symbol>
       <symbol id="icon-close" viewBox="0 0 24 24">
         <path d="m6 6 12 12M18 6 6 18" />
-      </symbol>
-      <symbol id="icon-external" viewBox="0 0 24 24">
-        <path d="M14 4h6v6M20 4l-9 9" />
-        <path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" />
       </symbol>
     </svg>
 
@@ -118,9 +117,8 @@
 
         <nav class="primary-nav" id="primaryNav" aria-label="Main navigation">
           <a href="#product">Product</a>
-          <a href="#how-it-works">How it works</a>
+          <a href="#wave">Wave mode</a>
           <a href="#security">Security</a>
-          <a href="#relay">Relay</a>
           <a href="{{DOCS_QUICKSTART}}" target="_blank" rel="noreferrer">Docs</a>
           <a
             class="nav-github"
@@ -144,16 +142,15 @@
       <section class="hero" aria-labelledby="heroTitle">
         <div class="container hero-grid">
           <div class="hero-copy">
-            <p class="eyebrow"><span class="status-dot"></span> Open-source terminal sharing</p>
+            <p class="eyebrow"><span class="status-dot"></span> Open source terminal workspace</p>
             <h1 id="heroTitle">
-              <span class="hero-line">The same terminal,</span>
-              <span class="hero-line hero-line-accent">on another device.</span>
+              <span class="hero-line">Control your terminal.</span>
+              <span class="hero-line hero-line-accent">Not your desktop.</span>
             </h1>
             <p class="hero-lede">
-              Run <code>ttybeam share</code> to start a new terminal and get an encrypted link.
-              While the host keeps running, open that link in a browser on another laptop or phone
-              and you are in the same PTY. Read-only by default; a separate
-              <code>--writable</code> link lets you type.
+              TTYBeam opens the same terminal workspace in a browser or a second Wave window.
+              Switch sessions, type commands, and start new shells from another computer or
+              phone. The live shells stay on the source machine; your desktop never leaves it.
             </p>
             <div class="hero-actions">
               <a class="button button-primary" href="#install">
@@ -167,101 +164,167 @@
                 rel="noreferrer"
               >
                 <svg class="icon"><use href="#icon-github" /></svg>
-                View on GitHub
+                View source
               </a>
             </div>
-            <p class="hero-note">Read-only by default · AES-256-GCM · Self-hostable</p>
+            <div class="hero-command">
+              <span class="hero-command-label">Start here</span>
+              <code id="heroCommand">{{SHARE}}</code>
+              <button class="copy-button" type="button" data-copy="#heroCommand" aria-label="Copy ttybeam share">
+                <svg class="icon icon-copy"><use href="#icon-copy" /></svg>
+                <svg class="icon icon-check"><use href="#icon-check" /></svg>
+              </button>
+            </div>
+            <p class="hero-note">Writable by default · AES-256-GCM · macOS, Linux, WSL</p>
           </div>
 
-          <div class="hero-stack" aria-label="Host terminal and browser viewer">
-            <div class="panel">
-              <div class="panel-head">
-                <span class="panel-head-left">
-                  <span class="window-dots"><i></i><i></i><i></i></span>
-                  host · terminal
-                </span>
-                <span class="panel-chip">E2EE</span>
+          <figure class="workspace-preview" aria-labelledby="previewCaption">
+            <div class="preview-meta">
+              <span><i class="live-dot"></i> workspace · 2 viewers</span>
+              <span class="preview-e2ee"><svg class="icon"><use href="#icon-lock" /></svg> E2EE</span>
+            </div>
+            <div class="preview-frame">
+              <div class="preview-tabs" aria-hidden="true">
+                <span class="preview-tab is-active">api <b>WAVE</b></span>
+                <span class="preview-tab">worker <b>WAVE</b></span>
+                <span class="preview-tab">shell</span>
+                <span class="preview-new">+ terminal</span>
               </div>
-              <div class="panel-body">
-                <div class="terminal-line faint">you@laptop&nbsp; ~/code/api</div>
-                <div class="terminal-line"><span class="prompt">$</span> ttybeam share</div>
-                <div class="terminal-line good">● Read-only link ready</div>
-                <div class="terminal-line dim">https://ttybeam.pages.dev/t/8fQ2x…</div>
-                <div class="terminal-line dim">mode&nbsp; read-only · expires in 30m</div>
-                <div class="terminal-line"><span class="prompt">$</span> npm test</div>
-                <div class="terminal-line good">✓ 4 tests passed</div>
+              <div class="preview-terminal" aria-hidden="true">
+                <p><span class="prompt">❯</span> ttybeam wave share</p>
+                <p class="good">● 2 Wave terminals connected</p>
+                <p class="muted">https://ttybeam.pages.dev/t/9mQ4x…</p>
+                <p class="muted">writable · expires in 30m</p>
+                <p class="spacer"><span class="prompt">❯</span> bun test</p>
+                <p class="good">126 passed in 1.84s</p>
+                <p><span class="prompt">❯</span> git status --short</p>
+                <p class="muted">M src/session.ts</p>
+                <p class="muted">M src/relay.ts</p>
+                <p class="cursor-line"><span class="cursor"></span></p>
               </div>
-              <div class="panel-foot">
-                <span>host · running</span>
-                <span>same PTY</span>
+              <div class="preview-status" aria-hidden="true">
+                <span>WAVE BRIDGE · LOCAL RPC</span>
+                <span>2 PANES · 120 × 32</span>
               </div>
             </div>
+            <figcaption id="previewCaption">
+              A browser workspace with several terminal sessions. Wave panels keep their local
+              runtime; TTYBeam carries only terminal input and output.
+            </figcaption>
+          </figure>
+        </div>
 
-            <div class="connector">AES-256-GCM over WebSocket</div>
-
-            <div class="panel">
-              <div class="panel-head">
-                <span class="panel-head-left">
-                  <span class="window-dots"><i></i><i></i><i></i></span>
-                  viewer · browser
-                </span>
-                <span class="panel-chip">read-only</span>
-              </div>
-              <div class="panel-body">
-                <div class="terminal-line faint">you@laptop&nbsp; ~/code/api</div>
-                <div class="terminal-line"><span class="prompt">$</span> npm test</div>
-                <div class="terminal-line dim">RUN&nbsp; v2.3.1&nbsp; /Users/you/code/api</div>
-                <div class="terminal-line good">✓ session.test.ts</div>
-                <div class="terminal-line dim">Tests&nbsp; 4 passed (4)</div>
-                <div class="terminal-line faint">same PTY · scrollback · reconnect</div>
-              </div>
-              <div class="panel-foot">
-                <span>browser viewer</span>
-                <span>terminal size follows host</span>
-              </div>
-            </div>
-          </div>
+        <div class="container hero-facts" aria-label="Product limits">
+          <span><strong>24</strong> terminal sessions</span>
+          <span><strong>8</strong> browser viewers</span>
+          <span><strong>2h</strong> maximum share lifetime</span>
+          <span><strong>0</strong> desktop captures</span>
         </div>
       </section>
 
-      <section class="section" id="product" aria-labelledby="productTitle">
+      <section class="section start-section" id="product" aria-labelledby="productTitle">
         <div class="container">
           <div class="section-head">
             <div>
-              <p class="eyebrow">01 / What it is</p>
-              <h2 id="productTitle">A terminal session, not a screen share.</h2>
+              <p class="eyebrow">Start from where you work</p>
+              <h2 id="productTitle">A normal shell or the Wave workspace you already have.</h2>
             </div>
             <p>
-              Start a new PTY, send the link, and open the same session in a browser. The host
-              keeps the process. Read-only viewers receive terminal output; writable viewers can
-              also send encrypted input.
+              Both modes produce the same browser workspace: terminal tabs, encrypted input,
+              multiple viewers, and live output. Pick the one that matches where the work is
+              running.
+            </p>
+          </div>
+
+          <div class="start-grid">
+            <article class="start-card">
+              <div class="start-card-head">
+                <span class="card-icon"><svg class="icon"><use href="#icon-cells" /></svg></span>
+                <span class="start-kicker">Standalone</span>
+              </div>
+              <h3>Start a terminal workspace.</h3>
+              <p>
+                Run it from any shell. TTYBeam creates the first terminal, prints a link, and
+                keeps the terminal processes on this machine. Remote viewers can open more
+                sessions and type into them.
+              </p>
+              <pre><code>ttybeam share</code></pre>
+              <p class="fine-print">Add <code>--read-only</code> for a watch-only share.</p>
+            </article>
+
+            <article class="start-card wave-card" id="wave">
+              <div class="start-card-head">
+                <span class="card-icon"><svg class="icon"><use href="#icon-wave" /></svg></span>
+                <span class="start-kicker">Wave Terminal</span>
+              </div>
+              <h3>Bring the Wave panels you already have.</h3>
+              <p>
+                Run the command inside a Wave terminal panel. TTYBeam attaches to the other
+                terminal panes in that workspace. The browser can switch between them, type,
+                and create real Wave terminals.
+              </p>
+              <pre><code>ttybeam wave share</code></pre>
+              <div class="join-command">
+                <span>Open the same live terminals in another Wave window</span>
+                <pre><code>ttybeam wave join &lt;url&gt; --split right</code></pre>
+              </div>
+              <p class="fine-print">
+                Existing Wave panes cannot be deleted from the browser. Only terminals created
+                through the share can be closed remotely.
+              </p>
+            </article>
+          </div>
+          <p class="compatibility-note">
+            The Wave bridge targets the local RPC shipped with Wave 0.14.5. It is not a stable
+            public plugin API.
+          </p>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="workspaceTitle">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">The whole workspace</p>
+              <h2 id="workspaceTitle">One link to every terminal, not one terminal at a time.</h2>
+            </div>
+            <p>
+              A share behaves like a small remote terminal app. Tabs select sessions, input goes
+              to the active one, and new sessions appear for every connected viewer.
             </p>
           </div>
 
           <div class="feature-grid">
             <article class="feature-card">
-              <span class="feature-number">01</span>
-              <h3>Same session, another device</h3>
+              <span class="feature-icon"><svg class="icon"><use href="#icon-cells" /></svg></span>
+              <h3>Switch sessions without reconnecting.</h3>
               <p>
-                Open the link on a laptop, phone, or tablet while the host is running. The host
-                remains the source of truth for terminal size and process state. A room supports
-                up to 8 viewers.
+                Up to 24 terminal sessions live in one workspace. Viewer tabs mirror the host
+                order, including panels from different Wave tabs.
               </p>
             </article>
             <article class="feature-card">
-              <span class="feature-number">02</span>
-              <h3>Read-only by default</h3>
+              <span class="feature-icon"><svg class="icon"><use href="#icon-terminal" /></svg></span>
+              <h3>Type, run commands, create shells.</h3>
               <p>
-                A read-only link can only watch. To allow input, start a new session with
-                <code>--writable</code>; that link grants shell access.
+                Shares are writable by default. A new terminal requested in the browser starts a
+                real shell on the host or a real terminal pane in Wave.
               </p>
             </article>
             <article class="feature-card">
-              <span class="feature-number">03</span>
-              <h3>No client install</h3>
+              <span class="feature-icon"><svg class="icon"><use href="#icon-wave" /></svg></span>
+              <h3>Use Wave without exporting it.</h3>
               <p>
-                The viewer is a static web page. It supports scrollback, reconnect, and mobile
-                input without an SSH client.
+                TTYBeam carries terminal bytes through Wave's local RPC. Your Wave window,
+                layout, blocks, and local controls stay where they are.
+              </p>
+            </article>
+            <article class="feature-card">
+              <span class="feature-icon"><svg class="icon"><use href="#icon-phone" /></svg></span>
+              <h3>Open it on the phone in your pocket.</h3>
+              <p>
+                The viewer runs in a browser. Mobile input includes an IME composer, common
+                control keys, and per-session tabs that stay usable on a narrow screen.
               </p>
             </article>
           </div>
@@ -272,56 +335,59 @@
         <div class="container">
           <div class="section-head">
             <div>
-              <p class="eyebrow">02 / How it works</p>
-              <h2 id="howTitle">One command, one link, one browser tab.</h2>
+              <p class="eyebrow">Connection path</p>
+              <h2 id="howTitle">Three steps, one encrypted hop.</h2>
             </div>
             <p>
-              TTYBeam opens a new PTY on the host and connects it to a relay. The viewer decrypts
-              the stream locally.
+              The host keeps the processes. The browser keeps the keys. The relay moves encrypted
+              frames between them and nothing else.
             </p>
           </div>
 
           <div class="steps">
             <article class="step">
-              <span class="step-number">01</span>
-              <h3>Start a share</h3>
-              <p>TTYBeam opens a new PTY and prints a read-only link.</p>
-              <pre><code>ttybeam share</code></pre>
+              <span class="step-marker">1</span>
+              <h3>Start the share.</h3>
+              <p>
+                TTYBeam creates a room, derives separate input and output keys, and prints a link.
+                The keys never leave the host and browser.
+              </p>
+              <pre><code>ttybeam wave share</code></pre>
             </article>
             <article class="step">
-              <span class="step-number">02</span>
-              <h3>Send the link</h3>
+              <span class="step-marker">2</span>
+              <h3>Open the link.</h3>
               <p>
-                The URL fragment carries the key. The relay receives the room ID and an auth hash,
-                not the key. It can still see connection metadata.
+                The browser reads the key from the URL fragment, derives its local keys, and
+                connects to the relay over WebSocket.
               </p>
-              <pre><code>https://ttybeam.pages.dev/t/8fQ2x…</code></pre>
+              <pre><code>https://ttybeam.pages.dev/t/9mQ4x…</code></pre>
             </article>
             <article class="step">
-              <span class="step-number">03</span>
-              <h3>Open it on another device</h3>
+              <span class="step-marker">3</span>
+              <h3>Keep working.</h3>
               <p>
-                The viewer decrypts terminal frames in the browser. A writable link also encrypts
-                input before sending it.
+                Terminal output comes back through the relay. Keystrokes go the other way,
+                encrypted with the input key.
               </p>
-              <pre><code>open the link</code></pre>
+              <pre><code>git status --short</code></pre>
             </article>
           </div>
 
-          <div class="flow" aria-label="Terminal data path">
+          <div class="flow" aria-label="Encrypted terminal data path">
             <div class="flow-node">
-              <strong>Host PTY</strong>
-              <span>new shell or command</span>
+              <strong>Source machine</strong>
+              <span>shell / Wave terminal pane</span>
             </div>
-            <div class="flow-arrow">AES-256-GCM</div>
-            <div class="flow-node">
+            <div class="flow-arrow"><span>AES-256-GCM</span></div>
+            <div class="flow-node relay-node">
               <strong>Relay</strong>
-              <span>ciphertext only</span>
+              <span>ciphertext + control messages</span>
             </div>
-            <div class="flow-arrow">WebSocket</div>
+            <div class="flow-arrow"><span>AES-256-GCM</span></div>
             <div class="flow-node">
-              <strong>Browser viewer</strong>
-              <span>decrypts locally</span>
+              <strong>Browser</strong>
+              <span>keys derived locally</span>
             </div>
           </div>
         </div>
@@ -331,11 +397,12 @@
         <div class="container">
           <div class="security-grid">
             <div class="security-intro">
-              <p class="eyebrow">03 / Security</p>
-              <h2 id="securityTitle">Encryption and trust boundaries.</h2>
+              <p class="eyebrow">Security model</p>
+              <h2 id="securityTitle">Encrypted terminal traffic. Honest boundaries.</h2>
               <p>
-                Terminal data is encrypted between the host and the browser. The relay routes
-                ciphertext and control messages; it can still see metadata and can refuse service.
+                Terminal frames use AES-256-GCM. HKDF-SHA256 derives separate output and input
+                keys. The relay sees room metadata, connection timing, traffic volume, and an
+                authentication hash. It does not receive terminal contents or the share key.
               </p>
               <a class="text-link" href="{{DOCS_SECURITY}}" target="_blank" rel="noreferrer">
                 Read the security model
@@ -347,41 +414,45 @@
               <div class="security-item">
                 <span>01</span>
                 <div>
-                  <h3>Keys are generated on the host</h3>
+                  <h3>The key stays in the fragment.</h3>
                   <p>
-                    The URL fragment carries the secret. Browsers do not send the fragment in the
-                    HTTP request.
+                    Browsers do not send the part after <code>#</code> in the HTTP request. The
+                    viewer reads it locally. A normal browser removes it from the address bar;
+                    a Wave embedded pane keeps the full URL because Wave stores it in the local
+                    panel config.
                   </p>
                 </div>
               </div>
               <div class="security-item">
                 <span>02</span>
                 <div>
-                  <h3>AES-256-GCM</h3>
+                  <h3>Wave authentication stays local.</h3>
                   <p>
-                    Each terminal frame is authenticated and encrypted. HKDF-SHA256 derives
-                    separate output and input keys; a read-only link has no input key.
+                    The bridge uses <code>WAVETERM_JWT</code> inside the source Wave process and
+                    never sends it to the relay or viewer. A writable viewer can still read it
+                    from a Wave shell's environment, so treat that share as local control.
                   </p>
                 </div>
               </div>
               <div class="security-item">
                 <span>03</span>
                 <div>
-                  <h3>The relay sees metadata</h3>
+                  <h3>A writable link is shell access.</h3>
                   <p>
-                    Room ID, connection time, traffic volume, auth hash, and viewer IDs are
-                    visible. Terminal contents are not.
+                    Anyone with the full link can run commands with the host user's permissions.
+                    Send it through a trusted channel. <code>--read-only</code> removes input and
+                    workspace controls.
                   </p>
                 </div>
               </div>
               <div class="security-item">
                 <span>04</span>
                 <div>
-                  <h3>No absolute guarantee</h3>
+                  <h3>The project has no security SLA.</h3>
                   <p>
-                    A compromised host, browser, or recipient can expose the session. A writable
-                    link gives shell input access. There has been no third-party security audit,
-                    and the project has no security SLA.
+                    A compromised host, browser, or recipient can expose the session. There has
+                    been no third-party audit. The relay can also refuse service or observe
+                    metadata.
                   </p>
                 </div>
               </div>
@@ -391,8 +462,8 @@
           <div class="warning-strip">
             <svg class="icon"><use href="#icon-warn" /></svg>
             <span>
-              <strong>Writable links are shell access.</strong> Send them only to people you trust,
-              and close the session with <code>Ctrl-]</code> when you are done.
+              <strong>Viewer-only means no input key.</strong> A read-only viewer can still see
+              terminal output, including tokens, logs, and source code. Treat output as sensitive.
             </span>
           </div>
         </div>
@@ -402,69 +473,60 @@
         <div class="container">
           <div class="section-head">
             <div>
-              <p class="eyebrow">04 / Relay options</p>
-              <h2 id="relayTitle">Choose where the relay runs.</h2>
+              <p class="eyebrow">Relay deployment</p>
+              <h2 id="relayTitle">Use the public relay or put one on your own network.</h2>
             </div>
             <p>
-              The viewer is static. The relay is a Cloudflare Worker with a Durable Object. Use the
-              public relay or run your own.
+              The viewer is static. The relay is a Cloudflare Worker with a Durable Object. Point
+              the host and viewer at the same WebSocket URL.
             </p>
           </div>
 
-          <div class="mode-grid">
-            <article class="mode-card">
-              <span class="mode-tag">Default</span>
+          <div class="relay-grid">
+            <article class="relay-card">
+              <span class="relay-label">Default</span>
               <h3>Public relay</h3>
               <p>
-                No setup. Good for quick sessions and low traffic. No SLA, and
-                <code>workers.dev</code> may be blocked or slow in mainland China.
+                No setup. Suitable for quick sessions and low traffic. There is no SLA, and
+                <code>workers.dev</code> can be blocked or slow in mainland China.
               </p>
               <code>wss://ttybeam-relay.difanmu.workers.dev/ws</code>
             </article>
-            <article class="mode-card">
-              <span class="mode-tag">Self-hosted</span>
+            <article class="relay-card">
+              <span class="relay-label">Self-hosted</span>
               <h3>Your Cloudflare account</h3>
               <p>
-                Deploy the relay and viewer to your own account, then point both sides at the same
-                URL.
+                Deploy the relay and viewer to your own account. Set the same relay URL in the CLI
+                and in the viewer's <code>config.js</code>.
               </p>
               <code>TTYBEAM_RELAY=wss://relay.example/ws</code>
             </article>
-            <article class="mode-card">
-              <span class="mode-tag">Private network</span>
-              <h3>Tailscale or a private proxy</h3>
+            <article class="relay-card">
+              <span class="relay-label">Private network</span>
+              <h3>Tailscale or a tunnel</h3>
               <p>
-                Run the relay on a machine reachable over Tailscale, or behind Cloudflare Tunnel /
-                a private reverse proxy. Point the host and viewer page at the same trusted TLS
-                URL.
+                Run the relay on a Tailscale-reachable machine or behind Cloudflare Tunnel. Both
+                the host and the viewer page must use the same trusted TLS endpoint.
               </p>
-              <code>TTYBEAM_RELAY=wss://relay.your-tailnet.ts.net/ws</code>
-              <p class="mode-note">
-                Tailscale is a deployment pattern today, not a built-in toggle.
-              </p>
-              <a
-                class="text-link mode-link"
-                href="{{DOCS_SELF_HOSTING}}#51-通过-tailscale-访问私有-relay"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Tailscale setup
-                <svg class="icon"><use href="#icon-arrow" /></svg>
-              </a>
+              <code>TTYBEAM_RELAY=wss://relay.tailnet.ts.net/ws</code>
             </article>
           </div>
+          <p class="compatibility-note">
+            Tailscale is a deployment pattern, not a built-in toggle. See the
+            <a href="{{DOCS_SELF_HOSTING}}" target="_blank" rel="noreferrer">self-hosting guide</a>.
+          </p>
         </div>
       </section>
 
       <section class="section" id="install" aria-labelledby="installTitle">
         <div class="container">
           <div class="install-card">
-            <div>
-              <p class="eyebrow">05 / Install</p>
-              <h2 id="installTitle">Install TTYBeam.</h2>
+            <div class="install-copy">
+              <p class="eyebrow">Install</p>
+              <h2 id="installTitle">One binary. Start from any shell.</h2>
               <p>
-                Homebrew for macOS and Linux. The curl script verifies the release archive against
-                <code>SHA256SUMS</code>. Windows is supported through WSL only.
+                Homebrew for macOS and Linux. The curl installer verifies the release archive
+                against <code>SHA256SUMS</code>. Native Windows hosting is not supported; use WSL.
               </p>
             </div>
             <div class="command-list">
@@ -485,17 +547,25 @@
                 </button>
               </div>
               <div class="command-row">
-                <span>Share</span>
+                <span>Standalone</span>
                 <code id="shareCommand">{{SHARE}}</code>
-                <button class="copy-button" type="button" data-copy="#shareCommand" aria-label="Copy share command">
+                <button class="copy-button" type="button" data-copy="#shareCommand" aria-label="Copy standalone share command">
                   <svg class="icon icon-copy"><use href="#icon-copy" /></svg>
                   <svg class="icon icon-check"><use href="#icon-check" /></svg>
                 </button>
               </div>
               <div class="command-row">
-                <span>Writable</span>
-                <code id="writableCommand">{{SHARE_WRITABLE}}</code>
-                <button class="copy-button" type="button" data-copy="#writableCommand" aria-label="Copy writable command">
+                <span>Wave host</span>
+                <code id="waveShareCommand">{{WAVE_SHARE}}</code>
+                <button class="copy-button" type="button" data-copy="#waveShareCommand" aria-label="Copy Wave share command">
+                  <svg class="icon icon-copy"><use href="#icon-copy" /></svg>
+                  <svg class="icon icon-check"><use href="#icon-check" /></svg>
+                </button>
+              </div>
+              <div class="command-row">
+                <span>Wave guest</span>
+                <code id="waveJoinCommand">{{WAVE_JOIN}}</code>
+                <button class="copy-button" type="button" data-copy="#waveJoinCommand" aria-label="Copy Wave join command">
                   <svg class="icon icon-copy"><use href="#icon-copy" /></svg>
                   <svg class="icon icon-check"><use href="#icon-check" /></svg>
                 </button>
@@ -509,8 +579,8 @@
         <div class="container faq-layout">
           <div class="faq-heading">
             <p class="eyebrow">FAQ</p>
-            <h2 id="faqTitle">Common questions</h2>
-            <p>Read the permission and security boundaries before you send a link.</p>
+            <h2 id="faqTitle">Before you send a link.</h2>
+            <p>Permission, platform, and Wave-specific behavior.</p>
             <a class="text-link" href="{{DOCS_FAQ}}" target="_blank" rel="noreferrer">
               Full FAQ
               <svg class="icon"><use href="#icon-arrow" /></svg>
@@ -521,38 +591,49 @@
               <summary>Is this screen sharing?<span class="faq-plus"></span></summary>
               <div class="faq-answer">
                 <p>
-                  No. TTYBeam starts a new PTY and carries only that terminal session's output and,
-                  for writable links, input. It does not capture your desktop, notifications, or
-                  other windows.
+                  No. TTYBeam sends terminal output and input. The viewer never receives your
+                  desktop, notifications, browser tabs, or other application windows.
                 </p>
               </div>
             </details>
             <details>
-              <summary>Can it attach to a shell that is already running?<span class="faq-plus"></span></summary>
+              <summary>Can the remote device type?<span class="faq-plus"></span></summary>
               <div class="faq-answer">
                 <p>
-                  No. Each share starts a new PTY. You can run a command with
-                  <code>ttybeam share -- &lt;command&gt;</code>, but TTYBeam does not attach to an
-                  existing process or a Wave terminal block.
+                  Yes. Shares are writable by default. The browser can type into every terminal
+                  in the workspace, create new terminals, and close terminals the share created.
+                  Use <code>--read-only</code> when you only want someone to watch.
                 </p>
               </div>
             </details>
             <details>
-              <summary>Can I use it on my phone?<span class="faq-plus"></span></summary>
+              <summary>Does Wave mode replace my terminal panels?<span class="faq-plus"></span></summary>
               <div class="faq-answer">
                 <p>
-                  Yes. The viewer runs in a browser and includes a mobile input panel and common
-                  control keys. The host keeps the terminal size.
+                  No. <code>ttybeam wave share</code> connects to the terminal panes already in
+                  the current Wave workspace. The pane running the bridge is excluded. Remote
+                  viewers cannot delete existing Wave panes; terminals they create during the
+                  share belong to the share and can be closed from the browser.
                 </p>
               </div>
             </details>
             <details>
-              <summary>Is it encrypted?<span class="faq-plus"></span></summary>
+              <summary>Can I open the share in a second Wave window?<span class="faq-plus"></span></summary>
               <div class="faq-answer">
                 <p>
-                  Yes. Terminal frames use AES-256-GCM between host and viewer, with separate
-                  output and input keys derived by HKDF-SHA256. The relay forwards ciphertext and
-                  control messages, but it still sees room, timing, traffic, and auth metadata.
+                  Yes. Run <code>ttybeam wave join &lt;url&gt; --split right</code> inside another
+                  Wave terminal panel. Wave opens a web panel for the viewer. The complete link,
+                  including its key fragment, is stored in that local Wave pane.
+                </p>
+              </div>
+            </details>
+            <details>
+              <summary>How are terminal frames encrypted?<span class="faq-plus"></span></summary>
+              <div class="faq-answer">
+                <p>
+                  Output and input use separate keys derived with HKDF-SHA256, then encrypted with
+                  AES-256-GCM. The relay receives ciphertext and control messages. It still sees
+                  room IDs, connection timing, traffic volume, and auth metadata.
                 </p>
               </div>
             </details>
@@ -560,28 +641,19 @@
               <summary>Can I self-host or use Tailscale?<span class="faq-plus"></span></summary>
               <div class="faq-answer">
                 <p>
-                  You can self-host the relay and point <code>TTYBEAM_RELAY</code> plus the
-                  viewer's <code>config.js</code> at it. Tailscale can provide private network
-                  access to that relay; there is no built-in Tailscale switch yet.
+                  Yes. Deploy the relay and viewer to your own Cloudflare account, or run the relay
+                  behind Tailscale or a private tunnel. Set the host and viewer to the same trusted
+                  TLS URL. There is no one-click Tailscale switch.
                 </p>
               </div>
             </details>
             <details>
-              <summary>Does it work in mainland China?<span class="faq-plus"></span></summary>
+              <summary>What ends the session?<span class="faq-plus"></span></summary>
               <div class="faq-answer">
                 <p>
-                  Not guaranteed. <code>workers.dev</code> may be blocked or slow. A self-hosted
-                  relay or custom domain can help, but you need to test your network and follow
-                  local policy.
-                </p>
-              </div>
-            </details>
-            <details>
-              <summary>What happens when the host exits?<span class="faq-plus"></span></summary>
-              <div class="faq-answer">
-                <p>
-                  The session ends. The viewer cannot reconnect to a host that is no longer
-                  running.
+                  Stopping the host process closes the workspace. Shares also expire after the TTL
+                  you set, up to two hours. A viewer can reconnect during the share; it cannot
+                  reopen the room after the host exits.
                 </p>
               </div>
             </details>
@@ -598,15 +670,15 @@
             <span>TTYBeam</span>
           </a>
           <p>
-            The same terminal session, on another device. Share the terminal, not the screen. Independent
-            open-source project, inspired by Wave Terminal; not affiliated with Wave.
+            All you need is a terminal. TTYBeam puts it in your browser without sending your
+            desktop.
           </p>
         </div>
         <div class="footer-links">
           <div>
             <strong>Product</strong>
-            <a href="#product">What it is</a>
-            <a href="#how-it-works">How it works</a>
+            <a href="#product">Overview</a>
+            <a href="#wave">Wave mode</a>
             <a href="#security">Security</a>
           </div>
           <div>
@@ -618,14 +690,14 @@
           <div>
             <strong>Project</strong>
             <a href="{{GITHUB_REPO}}" target="_blank" rel="noreferrer">GitHub</a>
-            <a href="{{DOCS_WAVE}}" target="_blank" rel="noreferrer">Wave note</a>
+            <a href="{{DOCS_WAVE}}" target="_blank" rel="noreferrer">Wave bridge</a>
             <a href="{{LICENSE}}" target="_blank" rel="noreferrer">Apache-2.0</a>
           </div>
         </div>
       </div>
       <div class="container footer-bottom">
         <span>© <span id="currentYear">2026</span> TTYBeam Contributors</span>
-        <span>Share the terminal, not the screen.</span>
+        <span>Independent project. Not affiliated with Wave Terminal.</span>
       </div>
     </footer>
 

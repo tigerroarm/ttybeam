@@ -1,65 +1,99 @@
-# 参与 TTYBeam
+# Contributing to TTYBeam
 
-TTYBeam 还很小，所以贡献流程也尽量保持轻量：先开 issue 说明场景，再开一个
-范围清楚的 PR。涉及协议、加密或权限边界的改动，请先讨论，不要直接在 PR 里
-悄悄改 wire format。
+English | [Chinese](CONTRIBUTING.zh-CN.md)
 
-## 本地开发
+TTYBeam is small, so the contribution process stays direct: open an issue describing the
+problem, then send a focused pull request. Discuss protocol, encryption, or permission changes
+before a PR; do not change the wire format silently.
 
-需要 Go 1.26.11+、Node.js 22+ 和 npm。
+## Local development
+
+Go 1.26.11+, Node.js 22+, and npm are required.
 
 ```bash
 # CLI
 go test ./...
 go build -o bin/ttybeam ./cmd/ttybeam
 
-# 官网与 viewer
+# site and browser viewer
 cd site
-npm install
+npm ci
 npm run dev
 
 # relay
 cd relay
-npm install
+npm ci
 npm run check
 ```
 
-真实 PTY 行为不能只靠单测。改动输入、输出、重连或 raw mode 时，至少手动验证：
+Real terminal behavior needs real testing. When changing input, output, reconnect, or raw
+mode, manually verify at least:
 
-1. host 启动一个 shell，远端只读链接能看到输出；
-2. 只有协作链接能输入；
-3. 手机软键盘输入中文和回车正常；
-4. viewer 断网再连，能收到 snapshot；
-5. 关闭 host 后房间立即失效。
+1. `ttybeam share` is writable by default, accepts input, creates sessions, and switches
+   between them.
+2. `ttybeam share --read-only` can watch all sessions but cannot type or change the
+   workspace.
+3. A writable viewer can close only viewer-created terminals; the initial terminal closes
+   only with the whole workspace.
+4. The 25th terminal and 9th browser connection are rejected.
+5. Chinese input and Enter work with a mobile soft keyboard.
+6. A browser reconnect restores workspace state and terminal snapshots.
+7. Closing the host invalidates the room immediately.
+8. `ttybeam wave share` attaches other panes in the current Wave workspace, and a
+   browser-created terminal appears in Wave.
+9. `ttybeam wave join` opens a web pane in another Wave window and joins the same share.
 
-## PR 约定
+## Pull requests
 
-- 一次 PR 只解决一个问题，附带复现步骤和验证命令。
-- 用户可见文案默认简体中文；代码标识符、协议字段和提交信息可用英文。
-- 新增依赖要解释为什么现有依赖不够。
-- 不提交 secret、真实协作链接、`.env`、构建产物或 `node_modules`。
-- 不降低默认安全边界：只读仍是默认，协作链接必须显式生成。
-- 文档中的 URL 和命令必须实际可运行，不使用未部署的占位地址。
+- Keep one problem per PR and include reproduction steps and verification commands.
+- Keep the English README and English docs in English. Keep Chinese README and docs in
+  Chinese. Code identifiers, protocol fields, and commit messages may be English.
+- Explain why an existing dependency cannot cover a new dependency.
+- Do not commit secrets, real share links, `.env` files, build artifacts, or `node_modules`.
+- Do not weaken the security boundary. `--read-only` must remain watch-only. Writable input,
+  creation, and close operations still require the input key and host-side checks.
+- Commands and URLs in documentation must work. Do not use undeployed placeholder services.
 
-## 提交信息
+## Commit messages
 
-推荐 Conventional Commits，例如：
+Conventional Commits are preferred:
 
 ```text
-feat(cli): add read-only share links
+feat(cli): add read-only workspace links
 fix(viewer): recover after relay reconnect
 docs: explain Wave Terminal integration boundary
 ```
 
-## 协议变更
+## Protocol changes
 
-修改 `PROTOCOL.md` 时请同时更新 Go 与 Viewer 的测试向量。任何破坏兼容性的改动都
-应提升协议版本，并保留一段明确的迁移说明。
+When `PROTOCOL.md` changes, update the Go and browser test vectors. A breaking change must
+increment the protocol version and include a migration note.
 
-## 安全
+## Releases
 
-不要在公开 issue 中贴可利用细节。报告方式见 `SECURITY.md`。
+A semantic-version tag starts a release:
+
+```bash
+./release/check-version.sh 0.2.0
+git add .
+git commit -m "release: v0.2.0"
+git push origin main
+git tag -a v0.2.0 -m "TTYBeam v0.2.0"
+git push origin v0.2.0
+```
+
+`check-version.sh` verifies the CLI, site, relay, and changelog versions. The release
+workflow reruns tests and static checks, builds four platform archives, verifies checksums,
+publishes a GitHub Release, and installs the published artifact once. To update
+`tigerroarm/homebrew-tap`, set `HOMEBREW_TAP_TOKEN` to a token with write access to that
+repository. Without it, the release still publishes and the Homebrew step is skipped.
+A push to `main` also runs the Pages and relay deployment checks.
+
+## Security
+
+Do not post exploit details in a public issue. Reporting instructions are in
+[SECURITY.md](SECURITY.md).
 
 ## License
 
-提交贡献即表示你同意以 Apache-2.0 许可证发布该贡献。
+By contributing, you agree that the contribution is released under Apache-2.0.

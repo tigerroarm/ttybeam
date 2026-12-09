@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -34,6 +33,7 @@ type jsonSession struct {
 	Status      string `json:"status"`
 	Room        string `json:"room"`
 	Relay       string `json:"relay"`
+	URL         string `json:"url"`
 	ReadOnlyURL string `json:"readonly_url"`
 	WritableURL string `json:"writable_url,omitempty"`
 	Writable    bool   `json:"writable"`
@@ -74,13 +74,6 @@ func RunWithStreams(ctx context.Context, cfg Config, streams Streams) error {
 	}
 
 	size := pty.TerminalSize(streams.In)
-	session := newHostSession(cfg, material, codec, int(size.Cols), int(size.Rows), workingTitle())
-	if err := session.connect(ctx, endpoint); err != nil {
-		return err
-	}
-	session.startWriter()
-	defer session.close()
-
 	command := cfg.Command
 	if len(command) == 0 {
 		command = defaultCommand()
@@ -89,8 +82,25 @@ func RunWithStreams(ctx context.Context, cfg Config, streams Streams) error {
 	if err != nil {
 		return err
 	}
-	defer terminal.Close()
-	session.setPTY(terminal)
+	initialSession, err := newWorkspaceSession(workingTitle(), terminal, int(size.Cols), int(size.Rows), true)
+	if err != nil {
+		_ = terminal.Kill()
+		_ = terminal.Close()
+		return err
+	}
+
+	session := newHostSession(cfg, material, codec)
+	if err := session.addInitialSession(initialSession); err != nil {
+		_ = terminal.Kill()
+		_ = terminal.Close()
+		return err
+	}
+	if err := session.connect(ctx, endpoint); err != nil {
+		session.close()
+		return err
+	}
+	session.startWriter()
+	defer session.close()
 
 	humanOut := io.Writer(streams.Out)
 	outTTY := pty.IsTerminal(streams.Out)
@@ -105,10 +115,15 @@ func RunWithStreams(ctx context.Context, cfg Config, streams Streams) error {
 			return err
 		}
 	} else {
+		primaryURL := links.ReadOnly
+		if cfg.Writable {
+			primaryURL = links.Writable
+		}
 		info := ui.SessionInfo{
 			RoomID:      material.RoomID,
 			HostName:    cfg.Name,
 			Relay:       cfg.RelayURL,
+			URL:         primaryURL,
 			ReadOnlyURL: links.ReadOnly,
 			WritableURL: links.Writable,
 			TTL:         cfg.TTL,
@@ -148,7 +163,7 @@ func RunWithStreams(ctx context.Context, cfg Config, streams Streams) error {
 	if pty.IsTerminal(streams.In) {
 		state, err := term.MakeRaw(int(streams.In.Fd()))
 		if err != nil {
-			return fmt.Errorf("切换终端 raw mode 失败: %w", err)
+			return localizedErrorf("could not switch the terminal to raw mode: %w", "切换终端 raw mode 失败: %w", err)
 		}
 		restoreRaw = func() {
 			_ = term.Restore(int(streams.In.Fd()), state)
@@ -162,71 +177,43 @@ func RunWithStreams(ctx context.Context, cfg Config, streams Streams) error {
 	}
 	localOut := &lockedWriter{mu: humanMu, writer: localTarget}
 
-	outputDone := make(chan error, 1)
-	outputStopped := make(chan struct{})
 	stopRequested := make(chan struct{}, 1)
-	go copyPTYOutput(terminal, localOut, session, outputDone, outputStopped)
+	go session.serveSession(initialSession, localOut)
 	go copyLocalInput(streams.In, terminal, session, stopRequested)
-
-	waitCh := make(chan int, 1)
-	go func() {
-		waitCh <- terminal.Wait()
-	}()
 
 	resizeCh := make(chan os.Signal, 1)
 	signal.Notify(resizeCh, syscall.SIGWINCH)
 	defer signal.Stop(resizeCh)
-	go handleResizes(streams.In, terminal, session, resizeCh)
+	go handleResizes(streams.In, session, resizeCh)
 
 	timer := time.NewTimer(time.Until(session.started.Add(cfg.TTL)))
 	defer timer.Stop()
 
 	exitCode := 0
-	reason := "会话结束"
+	var reason string
 	var runErr error
 
 	select {
 	case <-ctx.Done():
 		exitCode = 130
-		reason = "收到结束信号"
+		reason = text("received a stop signal", "收到结束信号")
 	case <-stopRequested:
 		exitCode = 130
-		reason = "本地结束快捷键已触发"
+		reason = text("local stop shortcut", "本地结束快捷键已触发")
 	case <-timer.C:
 		exitCode = 124
-		reason = "有效期已到"
-	case waitCode := <-waitCh:
+		reason = text("share expired", "有效期已到")
+	case waitCode := <-session.InitialEnded():
 		exitCode = waitCode
-		reason = "shell 已退出"
-	case err := <-outputDone:
-		if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, syscall.EIO) {
-			runErr = fmt.Errorf("读取 PTY 失败: %w", err)
-			exitCode = 1
-			reason = "PTY 已断开"
-		} else {
-			select {
-			case waitCode := <-waitCh:
-				exitCode = waitCode
-			case <-time.After(2 * time.Second):
-				exitCode = 1
-			}
-			reason = "shell 已退出"
-		}
+		reason = text("shell exited", "shell 已退出")
 	case err := <-session.Errors():
 		runErr = err
 		exitCode = 1
-		reason = "relay 连接异常"
+		reason = text("relay connection failed", "中继连接异常")
 	}
 
-	session.sendExit(exitCode)
-	_ = terminal.Signal(syscall.SIGHUP)
-	_ = terminal.Kill()
-	_ = terminal.Close()
+	session.sendWorkspaceEnd(reason)
 	session.close()
-	select {
-	case <-outputStopped:
-	case <-time.After(time.Second):
-	}
 
 	restoreRaw()
 	restoreRaw = func() {}
@@ -236,11 +223,17 @@ func RunWithStreams(ctx context.Context, cfg Config, streams Streams) error {
 
 	if outTTY {
 		humanMu.Lock()
-		fmt.Fprintf(humanOut, "\n  会话已结束 · %s\n", reason)
+		fmt.Fprintf(humanOut, "\n  %s · %s\n", text("Session ended", "会话已结束"), reason)
 		if exitCode != 0 {
-			fmt.Fprintf(humanOut, "  状态码 %d · 已结束本地会话，密钥不再使用\n", exitCode)
+			fmt.Fprintf(humanOut, "  %s %d · %s\n",
+				text("Status", "状态码"),
+				exitCode,
+				text("local session ended; the keys are no longer in use",
+					"已结束本地会话，密钥不再使用"))
 		} else {
-			fmt.Fprintln(humanOut, "  已结束本地会话，密钥不再使用")
+			fmt.Fprintln(humanOut, "  "+text(
+				"Local session ended; the keys are no longer in use",
+				"已结束本地会话，密钥不再使用"))
 		}
 		humanMu.Unlock()
 	}
@@ -255,6 +248,10 @@ func RunWithStreams(ctx context.Context, cfg Config, streams Streams) error {
 }
 
 func writeJSONSession(w io.Writer, cfg Config, material protocol.Material, links protocol.Links, endpoint string) error {
+	url := links.ReadOnly
+	if cfg.Writable {
+		url = links.Writable
+	}
 	encoder := json.NewEncoder(w)
 	encoder.SetEscapeHTML(false)
 	return encoder.Encode(jsonSession{
@@ -262,35 +259,13 @@ func writeJSONSession(w io.Writer, cfg Config, material protocol.Material, links
 		Status:      "ready",
 		Room:        material.RoomID,
 		Relay:       endpoint,
+		URL:         url,
 		ReadOnlyURL: links.ReadOnly,
 		WritableURL: links.Writable,
 		Writable:    cfg.Writable,
 		TTLSeconds:  int(cfg.TTL / time.Second),
 		Name:        cfg.Name,
 	})
-}
-
-func copyPTYOutput(session *pty.Session, localOut io.Writer, host *hostSession, done chan<- error, stopped chan<- struct{}) {
-	defer close(stopped)
-	buffer := make([]byte, 32*1024)
-	for {
-		n, err := session.Read(buffer)
-		if n > 0 {
-			chunk := append([]byte(nil), buffer[:n]...)
-			if _, writeErr := localOut.Write(chunk); writeErr != nil {
-				done <- writeErr
-				return
-			}
-			if publishErr := host.publishPTY(chunk); publishErr != nil {
-				done <- publishErr
-				return
-			}
-		}
-		if err != nil {
-			done <- err
-			return
-		}
-	}
 }
 
 func copyLocalInput(input io.Reader, terminal *pty.Session, host *hostSession, stop chan<- struct{}) {
@@ -326,7 +301,7 @@ func splitLocalInput(data []byte) ([]byte, bool) {
 	return data[:index], true
 }
 
-func handleResizes(input *os.File, terminal *pty.Session, host *hostSession, signals <-chan os.Signal) {
+func handleResizes(input *os.File, host *hostSession, signals <-chan os.Signal) {
 	last := pty.TerminalSize(input)
 	for range signals {
 		size := pty.TerminalSize(input)
@@ -334,11 +309,7 @@ func handleResizes(input *os.File, terminal *pty.Session, host *hostSession, sig
 			continue
 		}
 		last = size
-		if err := terminal.Resize(size); err != nil {
-			host.report(err)
-			return
-		}
-		if err := host.resize(int(size.Cols), int(size.Rows)); err != nil {
+		if err := host.resizeInitial(int(size.Cols), int(size.Rows)); err != nil {
 			host.report(err)
 			return
 		}
@@ -356,7 +327,7 @@ func defaultCommand() []string {
 func workingTitle() string {
 	cwd, err := os.Getwd()
 	if err != nil {
-		return "终端"
+		return text("Terminal", "终端")
 	}
 	home, err := os.UserHomeDir()
 	if err == nil && home != "" {

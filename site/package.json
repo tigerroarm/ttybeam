@@ -1,14 +1,17 @@
 {
   "name": "@tigerroarm/ttybeam-site",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
+    "docs": "node scripts/build-docs.mjs",
+    "predev": "npm run docs",
     "dev": "vite",
+    "prebuild": "npm run docs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "check": "tsc --noEmit && vitest run"
+    "check": "tsc --noEmit && npm run docs && vitest run"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.10.0",
@@ -16,6 +19,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
+    "marked": "^18.4.1",
     "typescript": "^5.7.2",
     "vite": "^6.0.7",
     "vitest": "^5.1.2"

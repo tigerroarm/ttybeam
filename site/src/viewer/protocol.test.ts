@@ -15,6 +15,7 @@ import {
   formatSequence,
   inputAAD,
   isViewerId,
+  isWaveEmbeddedViewer,
   normalizeRelayUrl,
   openHostFrame,
   openOutputSequenceAccepted,
@@ -35,6 +36,7 @@ const inSecret = bytesToBase64Url(inSecretBytes);
 const fragment = `#k=${outSecret}&i=${inSecret}`;
 const viewerA = "AAAAAAAAAAAAAAAAAAAAAA";
 const viewerB = "BBBBBBBBBBBBBBBBBBBBBB";
+const sessionId = "AAAAAAAAAAA";
 
 function arrayBufferOf(bytes: Uint8Array): ArrayBuffer {
   const copy = new Uint8Array(bytes.byteLength);
@@ -106,6 +108,13 @@ describe("viewer session parsing and fragment hygiene", () => {
     );
     expect(viewerURLWithoutFragment("", "")).toBe("/");
     expect(viewerURLWithoutFragment(`/t/${roomId}`, "")).not.toContain("#");
+  });
+
+  it("keeps the fragment when the viewer is embedded in Wave", () => {
+    expect(isWaveEmbeddedViewer("?embed=wave")).toBe(true);
+    expect(isWaveEmbeddedViewer("?embed=wave&lang=zh-CN")).toBe(true);
+    expect(isWaveEmbeddedViewer("")).toBe(false);
+    expect(isWaveEmbeddedViewer("?embed=other")).toBe(false);
   });
 
   it("uses the room query fallback for static 404 hosting", () => {
@@ -277,7 +286,7 @@ describe("input encryption and chunking", () => {
 
     const frame = await sealInputFrame(
       inputKey,
-      buildInputFramePayload("你好\r"),
+      buildInputFramePayload(sessionId, "你好\r"),
       roomId,
       viewerA,
       0n,
@@ -298,6 +307,7 @@ describe("input encryption and chunking", () => {
     );
     expect(JSON.parse(new TextDecoder().decode(plaintext))).toEqual({
       t: "input",
+      sid: sessionId,
       d: "5L2g5aW9DQ==",
     });
 
@@ -340,7 +350,7 @@ describe("input encryption and chunking", () => {
     const chunk = "a".repeat(MAX_INPUT_CHUNK_BYTES);
     const frame = await sealInputFrame(
       inputKey,
-      buildInputFramePayload(chunk),
+      buildInputFramePayload(sessionId, chunk),
       roomId,
       viewerA,
       0n,

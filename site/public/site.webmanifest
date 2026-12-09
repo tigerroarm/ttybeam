@@ -1,7 +1,7 @@
 {
   "name": "TTYBeam",
   "short_name": "TTYBeam",
-  "description": "The same terminal session, on another device. Share the terminal, not the screen.",
+  "description": "Your terminal workspace, on any device. Control every shell in the browser, with or without Wave.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0b0c0b",

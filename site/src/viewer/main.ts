@@ -3,11 +3,15 @@ import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import {
   SnapshotAssembler,
+  buildCloseSessionPayload,
+  buildCreateSessionPayload,
   buildInputFramePayload,
   buildViewerHello,
   decodeBase64,
   deriveSessionKeys,
   isViewerId,
+  isWaveEmbeddedViewer,
+  isWorkspaceSessionId,
   normalizeRelayUrl,
   openHostFrame,
   openOutputSequenceAccepted,
@@ -17,17 +21,34 @@ import {
   splitUtf8Input,
   viewerURLWithoutFragment,
   type HostFrame,
+  type SnapshotAcceptResult,
   type ViewerSession,
+  type WorkspaceSessionSummary,
 } from "./protocol";
+import { applyStaticViewerLocale, detectViewerLocale, viewerText } from "./i18n";
 
 type ConnectionKind = "connecting" | "online" | "offline" | "error" | "ended";
 
 interface ViewerState {
   ready: boolean;
   ended: boolean;
-  hasHostMeta: boolean;
+  hasWorkspace: boolean;
   hostAllowsInput: boolean;
   paused: boolean;
+}
+
+interface SessionView {
+  id: string;
+  title: string;
+  cols: number;
+  rows: number;
+  closable: boolean;
+  kind: string;
+  exited: boolean;
+  mount: HTMLDivElement;
+  terminal: Terminal;
+  fitAddon: FitAddon;
+  snapshotAssembler: SnapshotAssembler;
 }
 
 const reconnectDelays = [3_000, 5_000, 8_000, 13_000, 20_000];
@@ -41,22 +62,44 @@ const quickKeyValues: Record<string, string> = {
   right: "\u001b[C",
 };
 
+const viewerLanguages =
+  navigator.languages && navigator.languages.length > 0
+    ? navigator.languages
+    : [navigator.language];
+const viewerLocale = detectViewerLocale(window.location.search, viewerLanguages);
+const t = (english: string, chinese: string): string =>
+  viewerText(viewerLocale, english, chinese);
+
+applyStaticViewerLocale(viewerLocale);
+
 const sessionErrorCopy = {
   missing_room: {
-    title: "链接缺少房间",
-    text: "请重新复制发起分享的电脑给出的完整链接，路径应当包含 /t/<room>。",
+    title: t("Link is missing a room", "链接里没有房间标识"),
+    text: t(
+      "Copy the full link from the source computer. The path should contain /t/<room>.",
+      "请重新复制源电脑给出的完整链接，路径里应当有 /t/<room>。",
+    ),
   },
   missing_key: {
-    title: "链接缺少密钥",
-    text: "请重新打开发起分享的电脑给出的完整原链接。浏览器读取 #k=… 后会立即从地址栏移除片段，刷新页面无法恢复密钥。",
+    title: t("Link is missing its key", "链接里没有密钥"),
+    text: t(
+      "Open the original link from the source computer again. A normal browser removes #k=... from the address bar after reading it; a Wave pane keeps the full URL. Reloading cannot recover a key that is already gone.",
+      "请重新打开源电脑给出的原链接。普通浏览器读取 #k=… 后会把它从地址栏移除；Wave 里的页面会保留完整链接。密钥已经丢了，刷新页面也找不回来。",
+    ),
   },
   invalid_room: {
-    title: "房间标识无效",
-    text: "这个链接的房间部分格式不正确。请回到发起分享的电脑重新生成分享链接。",
+    title: t("Room ID is not valid", "房间标识无效"),
+    text: t(
+      "The room part of this link is malformed. Generate a new share on the source computer.",
+      "链接里的房间部分格式不对。请回到源电脑，重新生成一条分享链接。",
+    ),
   },
   invalid_key: {
-    title: "终端密钥格式无效",
-    text: "密钥被截断或改动过。请重新打开发起分享的电脑输出的原链接，不要手工修改 # 后的内容。",
+    title: t("Key format is not valid", "终端密钥格式无效"),
+    text: t(
+      "The key was truncated or changed. Open the original link again and do not edit anything after #.",
+      "密钥被截断或改动过。请重新打开源电脑输出的原链接，不要手工改 # 后面的内容。",
+    ),
   },
 } as const;
 
@@ -76,8 +119,10 @@ const elements = {
   permissionBadge: byId<HTMLSpanElement>("permissionBadge"),
   permissionBadgeWrite: byId<HTMLSpanElement>("permissionBadgeWrite"),
   writeWarning: byId<HTMLElement>("writeWarning"),
-  terminalMount: byId<HTMLDivElement>("terminalMount"),
+  terminalStack: byId<HTMLDivElement>("terminalStack"),
   terminalShell: byId<HTMLElement>("terminalShell"),
+  sessionTabs: byId<HTMLDivElement>("sessionTabs"),
+  newSession: byId<HTMLButtonElement>("newSession"),
   sessionTitle: byId<HTMLElement>("sessionTitle"),
   hostSize: byId<HTMLElement>("hostSize"),
   overlay: byId<HTMLElement>("connectionOverlay"),
@@ -103,6 +148,10 @@ const elements = {
   secureContextLabel: byId<HTMLElement>("secureContextLabel"),
 };
 
+const sessionViews = new Map<string, SessionView>();
+let activeView: SessionView | null = null;
+let hostWritable = false;
+
 startViewer();
 
 function startViewer(): void {
@@ -112,7 +161,9 @@ function startViewer(): void {
     window.location.hash,
   );
 
-  if (window.location.hash) {
+  const embeddedInWave = isWaveEmbeddedViewer(window.location.search);
+
+  if (window.location.hash && !embeddedInWave) {
     try {
       window.history.replaceState(
         null,
@@ -120,7 +171,7 @@ function startViewer(): void {
         viewerURLWithoutFragment(window.location.pathname, window.location.search),
       );
     } catch {
-      // 旧浏览器或受限 WebView 可能拒绝历史记录替换；密钥仍不会发给服务器。
+      // Some older WebViews reject history replacement; the fragment still never hits the server.
     }
   }
 
@@ -130,13 +181,22 @@ function startViewer(): void {
   }
 
   void boot(sessionResult.session).catch((error: unknown) => {
-    const message = error instanceof Error ? error.message : "未知错误";
+    const message = error instanceof Error ? error.message : t("Unknown error", "未知错误");
     renderFatal(
-      "viewer 启动失败",
-      "浏览器无法初始化加密终端会话。",
+      t("Viewer failed to start", "查看页启动失败"),
+      t(
+        "The browser could not initialize the encrypted terminal workspace.",
+        "浏览器无法初始化加密终端工作区。",
+      ),
       message === "missing_relay_url"
-        ? "部署时请先在 config.js 中设置 window.TTYBEAM_RELAY。"
-        : "请重新打开发起分享的电脑给出的原链接；如果问题持续，检查浏览器是否支持 WebCrypto 与 WebSocket。",
+        ? t(
+            "Set window.TTYBEAM_RELAY in config.js before deploying the viewer.",
+            "部署查看页前，先在 config.js 里设置 window.TTYBEAM_RELAY。",
+          )
+        : t(
+            "Open the original link again. If the problem continues, check that the browser supports WebCrypto and WebSocket.",
+            "请重新打开源电脑给出的原链接。如果还是不行，检查浏览器是否支持 WebCrypto 和 WebSocket。",
+          ),
     );
   });
 }
@@ -169,53 +229,86 @@ function showOverlay(
   elements.retryButton.hidden = !allowRetry;
 }
 
+function hideOverlay(): void {
+  elements.overlay.classList.add("is-hidden");
+}
+
 function applyPermissionUI(writable: boolean): void {
   elements.app.dataset.mode = writable ? "write" : "read";
   elements.permissionBadge.hidden = writable;
   elements.permissionBadgeWrite.hidden = !writable;
   elements.writeWarning.hidden = !writable;
   elements.mobileInputUi.hidden = !writable;
+  elements.newSession.hidden = !writable;
+}
+
+function clearGlobalSessionViews(): void {
+  for (const view of sessionViews.values()) {
+    view.terminal.dispose();
+    view.mount.remove();
+  }
+  sessionViews.clear();
+  activeView = null;
+  elements.sessionTabs.replaceChildren();
+  elements.sessionTitle.textContent = t("Terminal workspace", "终端工作区");
+  elements.hostSize.textContent = t("Waiting for terminal details", "等待终端信息");
 }
 
 function renderSessionError(error: keyof typeof sessionErrorCopy): void {
-  const copy = sessionErrorCopy[error];
+  clearGlobalSessionViews();
   applyPermissionUI(false);
-  elements.roomId.textContent = "无效链接";
-  elements.sessionTitle.textContent = "无法打开会话";
+  elements.roomId.textContent = t("Invalid link", "无效链接");
+  elements.sessionTitle.textContent = t("Cannot open workspace", "无法打开工作区");
   elements.hostSize.textContent = "—";
-  elements.reconnectStatus.textContent = "未连接";
-  elements.secureContextLabel.textContent = "密钥不会发送给页面服务器 · 刷新需重新打开原链接";
-  setConnection("error", "链接无效");
-  showOverlay("LINK ERROR", copy.title, copy.text, "请从发起分享的电脑重新获取链接。", false);
+  elements.reconnectStatus.textContent = t("Not connected", "未连接");
+  elements.secureContextLabel.textContent = t(
+    "The key never goes to the page server · reload needs the original link",
+    "密钥不会发送给页面服务器 · 刷新需重新打开原链接",
+  );
+  setConnection("error", t("Invalid link", "链接无效"));
+  showOverlay(
+    t("LINK ERROR", "链接错误"),
+    sessionErrorCopy[error].title,
+    sessionErrorCopy[error].text,
+    t("Get a fresh link from the source computer.", "请从源电脑重新获取链接。"),
+    false,
+  );
   elements.overlay.classList.add("has-error");
-  document.title = "链接无效 · TTYBeam Viewer";
+  document.title = t("Invalid link · TTYBeam", "链接无效 · TTYBeam");
 }
 
 function renderFatal(title: string, text: string, hint: string): void {
+  clearGlobalSessionViews();
   applyPermissionUI(false);
-  elements.mobileInputUi.hidden = true;
-  setConnection("error", "无法连接");
-  showOverlay("VIEWER ERROR", title, text, hint, false);
+  setConnection("error", t("Cannot connect", "无法连接"));
+  showOverlay(t("VIEWER ERROR", "查看页错误"), title, text, hint, false);
   elements.overlay.classList.add("has-error");
-  elements.reconnectStatus.textContent = "已停止连接";
+  elements.reconnectStatus.textContent = t("Connection stopped", "已停止连接");
   elements.hostSize.textContent = "—";
-  document.title = "连接错误 · TTYBeam Viewer";
+  document.title = t("Connection error · TTYBeam", "连接错误 · TTYBeam");
 }
 
 async function boot(session: ViewerSession): Promise<void> {
   if (!globalThis.crypto?.subtle) {
     throw new Error("webcrypto_unavailable");
   }
-
   if (!window.isSecureContext) {
-    showToast("当前页面不是安全上下文，浏览器可能禁用 WebCrypto。", "error");
+    showToast(
+      t(
+        "This page is not a secure context. The browser may disable WebCrypto.",
+        "当前页面不是安全上下文，浏览器可能禁用 WebCrypto。",
+      ),
+      "error",
+    );
   }
 
   const writable = session.mode === "write";
   applyPermissionUI(writable);
   elements.roomId.textContent = session.roomId;
   elements.roomId.title = session.roomId;
-  document.title = `${writable ? "协作" : "只读"}终端 · TTYBeam Viewer`;
+  document.title = writable
+    ? t("Terminal workspace · TTYBeam", "终端工作区 · TTYBeam")
+    : t("Read-only workspace · TTYBeam", "只读工作区 · TTYBeam");
 
   const configuredRelay = window.TTYBEAM_RELAY || import.meta.env.VITE_RELAY_URL || "";
   const relayUrl = normalizeRelayUrl(configuredRelay, session.roomId);
@@ -225,68 +318,15 @@ async function boot(session: ViewerSession): Promise<void> {
   ]);
 
   const compactViewport = window.matchMedia("(max-width: 760px)").matches;
-  const defaultFontSize = compactViewport ? 11.5 : 13.5;
-  let activeFontSize = defaultFontSize;
-  const terminal = new Terminal({
-    allowTransparency: true,
-    convertEol: false,
-    cursorBlink: true,
-    cursorStyle: "bar",
-    disableStdin: !writable,
-    fontFamily:
-      'ui-monospace, "SFMono-Regular", "Cascadia Code", "Roboto Mono", Menlo, Consolas, "Liberation Mono", monospace',
-    fontSize: defaultFontSize,
-    fontWeight: "400",
-    fontWeightBold: "600",
-    letterSpacing: 0,
-    lineHeight: 1.28,
-    minimumContrastRatio: 4.5,
-    rightClickSelectsWord: true,
-    scrollback: 5_000,
-    smoothScrollDuration: 90,
-    theme: {
-      background: "#0d0f0d",
-      foreground: "#d8dbd2",
-      cursor: "#9be7b5",
-      cursorAccent: "#07100b",
-      selectionBackground: "#24523a",
-      selectionForeground: "#f4fff7",
-      black: "#07100b",
-      red: "#ff8585",
-      green: "#9be7b5",
-      yellow: "#e5b36b",
-      blue: "#a6c7d3",
-      magenta: "#d9a7ff",
-      cyan: "#7cf4ff",
-      white: "#d4e3da",
-      brightBlack: "#5f7568",
-      brightRed: "#ff9d9d",
-      brightGreen: "#a9ffd0",
-      brightYellow: "#ffd09b",
-      brightBlue: "#9ce9ff",
-      brightMagenta: "#e7c8ff",
-      brightCyan: "#aff8ff",
-      brightWhite: "#f5fff8",
-    },
-  });
-  const fitAddon = new FitAddon();
-  terminal.loadAddon(fitAddon);
-  terminal.open(elements.terminalMount);
-  fitTerminalLocally();
-
-  terminal.parser.registerOscHandler(52, () => {
-    showToast("已拦截 OSC 52 剪贴板写入。请只在信任的终端中手动选择并复制。", "error", 5_500);
-    return true;
-  });
+  let activeFontSize = compactViewport ? 11.5 : 13.5;
 
   const state: ViewerState = {
     ready: false,
     ended: false,
-    hasHostMeta: false,
+    hasWorkspace: false,
     hostAllowsInput: true,
     paused: false,
   };
-  const snapshotAssembler = new SnapshotAssembler();
   let socket: WebSocket | null = null;
   let handshakeTimer: number | undefined;
   let reconnectTimer: number | undefined;
@@ -303,11 +343,14 @@ async function boot(session: ViewerSession): Promise<void> {
   let staleOutputWarningAt = 0;
   let fitFrame = 0;
 
-  applyPermissionUI(writable);
-  updateInputAvailability();
   wireCopySelection();
   wireQuickKeys();
   wireImeComposer();
+  updateInputAvailability();
+
+  elements.newSession.addEventListener("click", () => {
+    createRemoteSession();
+  });
 
   elements.retryButton.addEventListener("click", () => {
     reconnectAttempt = 0;
@@ -327,38 +370,273 @@ async function boot(session: ViewerSession): Promise<void> {
   window.addEventListener("resize", () => {
     window.cancelAnimationFrame(resizeFrame);
     resizeFrame = window.requestAnimationFrame(() => {
-      if (!state.hasHostMeta) {
+      if (!state.hasWorkspace) {
         fitTerminalLocally();
       }
       scheduleTerminalFit();
     });
   });
 
-  terminal.onSelectionChange(() => {
-    const hasSelection = terminal.hasSelection();
-    elements.copySelection.toggleAttribute("data-ready", hasSelection);
-    elements.copySelection.setAttribute("aria-disabled", String(!hasSelection));
-  });
-
-  terminal.onData((data) => {
-    queueInput(data);
-  });
-
-  if (!window.matchMedia("(pointer: coarse)").matches) {
-    terminal.focus();
-  }
-
   scheduleTerminalFit();
   connect();
 
+  function createSessionView(summary: WorkspaceSessionSummary): SessionView | null {
+    const id = summary.id;
+    if (!isWorkspaceSessionId(id)) {
+      return null;
+    }
+    const existing = sessionViews.get(id);
+    if (existing) {
+      return existing;
+    }
+
+    const mount = document.createElement("div");
+    mount.className = "terminal-mount";
+    mount.dataset.sessionId = id;
+    mount.hidden = true;
+    mount.setAttribute(
+      "aria-label",
+      t(`Terminal ${summary.title || id}`, `终端 ${summary.title || id}`),
+    );
+    elements.terminalStack.appendChild(mount);
+
+    const terminal = new Terminal({
+      allowTransparency: true,
+      convertEol: false,
+      cursorBlink: true,
+      cursorStyle: "bar",
+      disableStdin: !writable,
+      fontFamily:
+        'ui-monospace, "SFMono-Regular", "Cascadia Code", "Roboto Mono", Menlo, Consolas, "Liberation Mono", monospace',
+      fontSize: activeFontSize,
+      fontWeight: "400",
+      fontWeightBold: "600",
+      letterSpacing: 0,
+      lineHeight: 1.28,
+      minimumContrastRatio: 4.5,
+      rightClickSelectsWord: true,
+      scrollback: 5_000,
+      smoothScrollDuration: 90,
+      theme: {
+        background: "#0d0f0d",
+        foreground: "#d8dbd2",
+        cursor: "#9be7b5",
+        cursorAccent: "#07100b",
+        selectionBackground: "#24523a",
+        selectionForeground: "#f4fff7",
+        black: "#07100b",
+        red: "#ff8585",
+        green: "#9be7b5",
+        yellow: "#e5b36b",
+        blue: "#a6c7d3",
+        magenta: "#d9a7ff",
+        cyan: "#7cf4ff",
+        white: "#d4e3da",
+        brightBlack: "#5f7568",
+        brightRed: "#ff9d9d",
+        brightGreen: "#a9ffd0",
+        brightYellow: "#ffd09b",
+        brightBlue: "#9ce9ff",
+        brightMagenta: "#e7c8ff",
+        brightCyan: "#aff8ff",
+        brightWhite: "#f5fff8",
+      },
+    });
+    const fitAddon = new FitAddon();
+    terminal.loadAddon(fitAddon);
+    terminal.parser.registerOscHandler(52, () => {
+      showToast(
+        t(
+          "Blocked an OSC 52 clipboard write. Select and copy text yourself in a terminal you trust.",
+          "已拦截 OSC 52 剪贴板写入。请只在信任的终端里手动选择并复制。",
+        ),
+        "error",
+        5_500,
+      );
+      return true;
+    });
+    terminal.onData((data) => {
+      const current = sessionViews.get(id);
+      if (!current || current.exited) {
+        return;
+      }
+      queueInput(id, data);
+    });
+    terminal.onSelectionChange(() => {
+      if (activeView?.id === id) {
+        updateCopyAvailability();
+      }
+    });
+    terminal.open(mount);
+
+    const view: SessionView = {
+      id,
+      title:
+        typeof summary.title === "string" && summary.title.trim()
+          ? summary.title.trim()
+          : t("Terminal", "终端"),
+      cols: Number.isInteger(summary.cols) && summary.cols > 0 ? summary.cols : 100,
+      rows: Number.isInteger(summary.rows) && summary.rows > 0 ? summary.rows : 32,
+      closable: summary.closable === true,
+      kind: summary.kind === "wave" ? "wave" : "pty",
+      exited: false,
+      mount,
+      terminal,
+      fitAddon,
+      snapshotAssembler: new SnapshotAssembler(),
+    };
+    sessionViews.set(id, view);
+    if (writable && hostWritable) {
+      elements.mobileInputUi.hidden = false;
+    }
+    terminal.resize(view.cols, view.rows);
+    renderSessionTabs();
+    if (!activeView) {
+      activateSession(id);
+    }
+    return view;
+  }
+
+  function activateSession(id: string): void {
+    const view = sessionViews.get(id);
+    if (!view) {
+      return;
+    }
+    activeView = view;
+    for (const candidate of sessionViews.values()) {
+      candidate.mount.hidden = candidate.id !== id;
+    }
+    view.terminal.options.fontSize = activeFontSize;
+    if (!window.matchMedia("(pointer: coarse)").matches) {
+      view.terminal.focus();
+    }
+    elements.sessionTitle.textContent = view.title;
+    elements.hostSize.textContent = `${view.cols} × ${view.rows}`;
+    elements.terminalShell.dataset.input = canSendInput(id) ? "enabled" : "disabled";
+    renderSessionTabs();
+    updateInputAvailability();
+    scheduleTerminalFit();
+    updateCopyAvailability();
+  }
+
+  function renderSessionTabs(): void {
+    elements.sessionTabs.replaceChildren();
+    let index = 1;
+    for (const view of sessionViews.values()) {
+      const tabWrap = document.createElement("div");
+      tabWrap.className = view.closable ? "session-tab-wrap has-close" : "session-tab-wrap";
+
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "session-tab";
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-selected", String(activeView?.id === view.id));
+      tab.title = view.title;
+
+      const number = document.createElement("span");
+      number.className = "session-tab-index";
+      number.textContent = String(index);
+      const title = document.createElement("span");
+      title.className = "session-tab-title";
+      title.textContent = view.exited
+        ? t(`${view.title} (exited)`, `${view.title}（已退出）`)
+        : view.title;
+      tab.append(number, title);
+      if (view.kind === "wave") {
+        const kind = document.createElement("span");
+        kind.className = "session-tab-kind";
+        kind.textContent = "WAVE";
+        kind.title = t("This terminal belongs to the Wave workspace", "这个终端来自 Wave 工作区");
+        tab.appendChild(kind);
+      }
+      tab.addEventListener("click", () => {
+        activateSession(view.id);
+      });
+      tabWrap.appendChild(tab);
+
+      if (view.closable) {
+        const close = document.createElement("button");
+        close.type = "button";
+        close.className = "session-tab-close";
+        close.setAttribute(
+          "aria-label",
+          t(`Close ${view.title}`, `关闭 ${view.title}`),
+        );
+        close.title = t(`Close ${view.title}`, `关闭 ${view.title}`);
+        close.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg>';
+        close.disabled = !canUseRemoteInput();
+        close.addEventListener("click", (event) => {
+          event.stopPropagation();
+          closeRemoteSession(view.id);
+        });
+        tabWrap.appendChild(close);
+      }
+      elements.sessionTabs.appendChild(tabWrap);
+      index += 1;
+    }
+    elements.newSession.disabled = !canUseRemoteInput();
+  }
+
+  function clearSessionViews(): void {
+    clearGlobalSessionViews();
+  }
+
+  function removeSessionView(id: string): void {
+    const view = sessionViews.get(id);
+    if (!view) {
+      return;
+    }
+    const wasActive = activeView?.id === id;
+    view.terminal.dispose();
+    view.mount.remove();
+    sessionViews.delete(id);
+    if (wasActive) {
+      activeView = null;
+      const next = sessionViews.values().next().value as SessionView | undefined;
+      if (next) {
+        activateSession(next.id);
+      }
+    }
+    renderSessionTabs();
+    if (sessionViews.size === 0) {
+      showWorkspaceEmpty();
+    }
+  }
+
+  function showWorkspaceEmpty(): void {
+    elements.mobileInputUi.hidden = true;
+    setConnection("online", t("Workspace is empty", "工作区为空"));
+    showOverlay(
+      t("WORKSPACE EMPTY", "工作区为空"),
+      t("No terminals yet", "还没有终端"),
+      writable && state.hostAllowsInput
+        ? t(
+            "Choose New terminal above to start another shell on the source computer.",
+            "点上面的“新终端”，在源电脑上再开一个 shell。",
+          )
+        : t(
+            "This workspace has no terminals. A read-only link cannot create one.",
+            "这个工作区现在没有终端。只读链接不能新建终端。",
+          ),
+      t(
+        "The workspace is still connected. A new terminal will appear here as soon as it starts.",
+        "工作区还连着；终端建好后会马上出现在这里。",
+      ),
+      false,
+    );
+  }
+
   function fitTerminalLocally(): void {
-    if (elements.terminalMount.clientWidth <= 0 || elements.terminalMount.clientHeight <= 0) {
+    if (!activeView) {
+      return;
+    }
+    if (activeView.mount.clientWidth <= 0 || activeView.mount.clientHeight <= 0) {
       return;
     }
     try {
-      fitAddon.fit();
+      activeView.fitAddon.fit();
     } catch {
-      // The host dimensions remain authoritative; this only affects the local viewport.
+      // Host dimensions remain authoritative; this only affects the local viewport.
     }
   }
 
@@ -368,20 +646,24 @@ async function boot(session: ViewerSession): Promise<void> {
   }
 
   function applyTerminalFit(): void {
-    const screen = elements.terminalMount.querySelector<HTMLElement>(".xterm-screen");
-    if (!screen || elements.terminalMount.clientWidth <= 0) {
+    const view = activeView;
+    if (!view || view.mount.clientWidth <= 0) {
+      return;
+    }
+    const screen = view.mount.querySelector<HTMLElement>(".xterm-screen");
+    if (!screen) {
       return;
     }
 
     if (!window.matchMedia("(max-width: 760px)").matches) {
       if (activeFontSize !== 13.5) {
         activeFontSize = 13.5;
-        terminal.options.fontSize = activeFontSize;
+        view.terminal.options.fontSize = activeFontSize;
       }
       return;
     }
 
-    const availableWidth = Math.max(0, elements.terminalMount.clientWidth - 12);
+    const availableWidth = Math.max(0, view.mount.clientWidth - 12);
     const screenWidth = screen.offsetWidth;
     if (availableWidth <= 0 || screenWidth <= 0) {
       return;
@@ -389,10 +671,7 @@ async function boot(session: ViewerSession): Promise<void> {
 
     let nextFontSize = activeFontSize;
     if (screenWidth > availableWidth) {
-      nextFontSize = Math.max(
-        6,
-        Math.floor(((activeFontSize * availableWidth) / screenWidth) * 10) / 10,
-      );
+      nextFontSize = Math.max(6, Math.floor(((activeFontSize * availableWidth) / screenWidth) * 10) / 10);
     } else if (activeFontSize < 11.5 && screenWidth < availableWidth * 0.95) {
       nextFontSize = Math.min(
         11.5,
@@ -402,17 +681,14 @@ async function boot(session: ViewerSession): Promise<void> {
 
     if (Math.abs(nextFontSize - activeFontSize) >= 0.1) {
       activeFontSize = nextFontSize;
-      terminal.options.fontSize = activeFontSize;
+      view.terminal.options.fontSize = activeFontSize;
     }
   }
 
-  function hideOverlay(): void {
-    elements.overlay.classList.add("is-hidden");
-  }
-
-  function canSendInput(): boolean {
+  function canUseRemoteInput(): boolean {
     return (
       writable &&
+      hostWritable &&
       state.ready &&
       !state.ended &&
       state.hostAllowsInput &&
@@ -421,8 +697,16 @@ async function boot(session: ViewerSession): Promise<void> {
     );
   }
 
+  function canSendInput(sid: string | undefined): boolean {
+    if (!sid || !canUseRemoteInput()) {
+      return false;
+    }
+    const view = sessionViews.get(sid);
+    return Boolean(view && !view.exited);
+  }
+
   function updateInputAvailability(): void {
-    const available = canSendInput();
+    const available = canSendInput(activeView?.id);
     for (const button of elements.quickKeys.querySelectorAll<HTMLButtonElement>("button")) {
       button.disabled = !available;
     }
@@ -430,6 +714,7 @@ async function boot(session: ViewerSession): Promise<void> {
     elements.imeSendEnter.disabled = !available;
     elements.imeNewline.disabled = !available;
     elements.terminalShell.dataset.input = available ? "enabled" : "disabled";
+    elements.newSession.disabled = !canUseRemoteInput();
   }
 
   function connect(): void {
@@ -440,23 +725,28 @@ async function boot(session: ViewerSession): Promise<void> {
     clearReconnectTimer();
     clearHandshakeTimer();
     closeSocket();
-    snapshotAssembler.reset();
     connectGeneration += 1;
     const generation = connectGeneration;
     viewerId = null;
     nextInputSeq = 0n;
     state.ready = false;
-    state.hasHostMeta = false;
+    state.hasWorkspace = false;
     state.hostAllowsInput = true;
     decryptFailureShown = false;
     updateInputAvailability();
-    setConnection("connecting", "正在连接");
-    elements.reconnectStatus.textContent = "正在建立 WebSocket";
+    setConnection("connecting", t("Connecting", "正在连接"));
+    elements.reconnectStatus.textContent = t("Opening WebSocket", "正在建立 WebSocket");
     showOverlay(
-      "SECURE SESSION",
-      "正在连接…",
-      "正在建立加密 WebSocket，并等待发起分享的电脑确认房间。",
-      "密钥只保留在当前页面内存中，不会发送给页面服务器；刷新需重新打开原链接。",
+      t("SECURE WORKSPACE", "加密工作区"),
+      t("Connecting…", "正在连接…"),
+      t(
+        "Opening an encrypted WebSocket and waiting for the source computer to confirm the workspace.",
+        "正在建立加密 WebSocket，并等待源电脑确认工作区。",
+      ),
+      t(
+        "The key stays in this page's memory and never goes to the page server. Reloading needs the original link.",
+        "密钥只留在当前页面内存里，不会发给页面服务器；刷新时要重新打开原链接。",
+      ),
       false,
     );
 
@@ -498,7 +788,7 @@ async function boot(session: ViewerSession): Promise<void> {
           return processHostFrame(binary, generation);
         })
         .catch(() => {
-          showToast("终端帧处理失败，已忽略该帧。", "error");
+          showToast(t("Could not process a terminal frame; it was skipped.", "终端帧处理失败，已跳过。"), "error");
         });
     };
 
@@ -514,8 +804,8 @@ async function boot(session: ViewerSession): Promise<void> {
         return;
       }
       if (state.paused) {
-        setConnection("error", "连接已暂停");
-        elements.reconnectStatus.textContent = "等待手动重试";
+        setConnection("error", t("Connection paused", "连接已暂停"));
+        elements.reconnectStatus.textContent = t("Waiting for a manual retry", "等待手动重试");
         return;
       }
       scheduleReconnect();
@@ -540,24 +830,33 @@ async function boot(session: ViewerSession): Promise<void> {
 
     if (message.t === "ready") {
       if (state.ready) {
-        showToast("收到重复的 relay ready，已忽略。", "error", 5_000);
+        showToast(
+          t("Received a duplicate relay-ready message; it was ignored.", "收到重复的 relay ready，已忽略。"),
+          "error",
+          5_000,
+        );
         return;
       }
-      if (
-        message.v !== 1 ||
-        message.role !== "viewer" ||
-        message.room !== session.roomId
-      ) {
+      if (message.v !== 1 || message.role !== "viewer" || message.room !== session.roomId) {
         state.paused = true;
-        rejectConnection("relay ready 不匹配", "请检查 relay 版本、房间与 viewer 协议是否一致。");
+        rejectConnection(
+          t("Relay-ready mismatch", "relay ready 不匹配"),
+          t(
+            "Check that the relay version, room, and viewer protocol match.",
+            "请检查 relay 版本、房间和查看页协议是否一致。",
+          ),
+        );
         return;
       }
       const assignedViewerId = typeof message.viewer_id === "string" ? message.viewer_id : "";
       if (!isViewerId(assignedViewerId)) {
         state.paused = true;
         rejectConnection(
-          "relay 未分配有效 viewer_id",
-          "relay 与 viewer 协议版本可能不一致。请更新 relay 后重新打开原链接。",
+          t("Relay did not assign a valid viewer ID", "relay 没有分配有效的 viewer ID"),
+          t(
+            "The relay and viewer protocol versions may not match. Update the relay and open the original link again.",
+            "relay 和查看页的协议版本可能不一致。更新 relay 后重新打开原链接。",
+          ),
         );
         return;
       }
@@ -566,25 +865,21 @@ async function boot(session: ViewerSession): Promise<void> {
       state.ready = true;
       reconnectAttempt = 0;
       clearHandshakeTimer();
-      setConnection("online", writable ? "已连接 · 协作" : "已连接 · 只读");
-      elements.reconnectStatus.textContent = "已连接 · 等待终端数据";
-      showOverlay(
-        "SESSION READY",
-        "已连接，等待终端…",
-        "发起分享的电脑已确认会话。正在接收加密的会话信息、回放分片与实时输出。",
-        writable ? "输入已启用。可写链接等同于把当前 shell 权限交给对方。" : "只读链接不会发送输入帧。",
-        false,
+      setConnection(
+        "online",
+        writable ? t("Connected · writable", "已连接 · 可操作") : t("Connected · read-only", "已连接 · 只读"),
       );
+      elements.reconnectStatus.textContent = t("Receiving workspace", "正在接收工作区");
       updateInputAvailability();
       return;
     }
 
     if (message.t === "peer") {
-      const name = typeof message.name === "string" && message.name ? message.name : "新的浏览器";
+      const name = typeof message.name === "string" && message.name ? message.name : t("New browser", "新的浏览器");
       if (message.event === "join") {
-        showToast(`${name} 已加入房间`);
+        showToast(t(`${name} joined the workspace`, `${name} 已加入工作区`));
       } else if (message.event === "leave") {
-        showToast(`${name} 已离开房间`);
+        showToast(t(`${name} left the workspace`, `${name} 已离开工作区`));
       }
       return;
     }
@@ -604,46 +899,57 @@ async function boot(session: ViewerSession): Promise<void> {
 
     let opened;
     try {
-      opened = await openHostFrame(
-        keys.outputKey,
-        binary,
-        session.roomId,
-        assignedViewerId,
-      );
+      opened = await openHostFrame(keys.outputKey, binary, session.roomId, assignedViewerId);
     } catch (error) {
       if (error instanceof Error && error.message === "unexpected_target") {
         const now = Date.now();
         if (now - staleOutputWarningAt >= 2_000) {
           staleOutputWarningAt = now;
-          showToast("收到目标不匹配的定向帧，已忽略。", "error", 5_000);
+          showToast(
+            t("Ignored a directed frame meant for another viewer.", "收到发给别的查看端的定向帧，已忽略。"),
+            "error",
+            5_000,
+          );
         }
         return;
       }
       if (!decryptFailureShown) {
         decryptFailureShown = true;
-        showToast("收到无法解密的终端帧。链接可能不完整，或发起分享的电脑使用了不同协议版本。", "error", 6_000);
+        showToast(
+          t(
+            "A terminal frame could not be decrypted. The link may be incomplete, or the source computer may be using a different protocol version.",
+            "有终端帧解不开。链接可能不完整，或者源电脑用了不同的协议版本。",
+          ),
+          "error",
+          6_000,
+        );
       }
       return;
     }
 
-    const anchorRequired = !state.hasHostMeta && (!opened.targeted || opened.payload.t !== "meta");
+    const payload = opened.payload;
+    const anchorRequired =
+      !state.hasWorkspace && (!opened.targeted || opened.payload.t !== "workspace");
     if (
       generation !== connectGeneration ||
       viewerId !== assignedViewerId ||
       anchorRequired ||
       !openOutputSequenceAccepted(lastOutputSeq, opened.seq)
     ) {
-      if (
-        generation === connectGeneration &&
-        viewerId === assignedViewerId
-      ) {
+      if (generation === connectGeneration && viewerId === assignedViewerId) {
         const now = Date.now();
         if (now - staleOutputWarningAt >= 2_000) {
           staleOutputWarningAt = now;
           showToast(
             anchorRequired
-              ? "新连接的首帧不是发起分享的电脑定向发送的会话信息，已丢弃。"
-              : "收到旧输出帧，已按全局序号丢弃。",
+              ? t(
+                  "The first frame on this connection was not workspace data; it was dropped.",
+                  "新连接的第一帧不是工作区信息，已丢弃。",
+                )
+              : t(
+                  "Dropped an old output frame based on the global sequence.",
+                  "收到旧输出帧，已按全局序号丢弃。",
+                ),
             "error",
             5_000,
           );
@@ -652,149 +958,338 @@ async function boot(session: ViewerSession): Promise<void> {
       return;
     }
     lastOutputSeq = opened.seq;
-    const payload: HostFrame = opened.payload;
 
-    if (!elements.overlay.classList.contains("is-hidden")) {
-      hideOverlay();
+    if (payload.t === "workspace") {
+      loadWorkspace(payload);
+      return;
+    }
+    state.hasWorkspace = true;
+
+    if (payload.t === "session") {
+      handleSessionEvent(payload);
+      return;
     }
 
     if (payload.t === "meta") {
-      const cols = Number(payload.cols);
-      const rows = Number(payload.rows);
-      if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols < 10 || rows < 3) {
-        showToast("发起分享的电脑发送了无效的终端尺寸，已保持本地显示。", "error");
-        return;
-      }
-
-      state.hasHostMeta = true;
-      state.hostAllowsInput = payload.writable !== false;
-      // The host PTY is the single source of truth. No viewer resize frame exists in v1.
-      terminal.resize(cols, rows);
-      scheduleTerminalFit();
-      elements.hostSize.textContent = `${cols} × ${rows}`;
-      if (typeof payload.title === "string" && payload.title.trim()) {
-        const title = payload.title.trim().slice(0, 160);
-        elements.sessionTitle.textContent = title;
-        document.title = `${title} · TTYBeam`;
-      }
-      elements.reconnectStatus.textContent =
-        payload.ttl && Number(payload.ttl) > 0 ? `会话剩余约 ${Math.ceil(Number(payload.ttl) / 60)} 分钟` : "实时连接";
-      if (writable && !state.hostAllowsInput) {
-        showToast("发起分享的电脑没有为当前会话开放输入权限。", "error");
-      }
-      updateInputAvailability();
+      handleSessionMeta(payload);
       return;
     }
 
     if (payload.t === "snapshot") {
-      const result = snapshotAssembler.accept(payload);
-      if (result.kind === "ignored") {
-        showSnapshotWarning(result.reason, result.seq, result.expectedSeq);
+      const sid = typeof payload.sid === "string" ? payload.sid : "";
+      const view = sessionViews.get(sid);
+      if (!view) {
         return;
       }
-
+      const result = view.snapshotAssembler.accept(payload);
+      if (result.kind === "ignored") {
+        showSnapshotWarning(result);
+        return;
+      }
       if (result.seq === 0) {
-        terminal.reset();
+        view.terminal.reset();
       }
       if (result.bytes.byteLength > 0) {
-        await writeTerminal(result.bytes);
+        await writeTerminal(view, result.bytes);
       }
-      if (result.kind === "complete") {
-        elements.reconnectStatus.textContent = "回放完成 · 实时输出";
+      if (result.kind === "complete" && activeView?.id === sid) {
+        elements.reconnectStatus.textContent = t("Replay complete · live output", "回放完成 · 实时输出");
       }
       return;
     }
 
     if (payload.t === "term") {
-      if (typeof payload.d !== "string") {
+      const sid = typeof payload.sid === "string" ? payload.sid : "";
+      const view = sessionViews.get(sid);
+      if (!view || typeof payload.d !== "string") {
         return;
       }
-      const bytes = decodeBase64(payload.d);
-      if (bytes.byteLength > 0) {
-        await writeTerminal(bytes);
+      try {
+        const bytes = decodeBase64(payload.d);
+        if (bytes.byteLength > 0) {
+          await writeTerminal(view, bytes);
+        }
+      } catch {
+        showToast(t("Ignored malformed terminal output.", "收到格式错误的终端输出，已忽略。"), "error");
       }
       return;
     }
 
     if (payload.t === "exit") {
-      endSession(typeof payload.code === "number" ? payload.code : null);
+      const sid = typeof payload.sid === "string" ? payload.sid : "";
+      const view = sessionViews.get(sid);
+      if (view) {
+        view.exited = true;
+        const code = typeof payload.code === "number" ? payload.code : null;
+        showToast(
+          code === null
+            ? t(`${view.title} exited`, `${view.title} 已退出`)
+            : t(`${view.title} exited (code ${code})`, `${view.title} 已退出（code ${code}）`),
+        );
+        renderSessionTabs();
+        updateInputAvailability();
+      }
     }
   }
 
-  function writeTerminal(bytes: Uint8Array): Promise<void> {
+  function loadWorkspace(payload: HostFrame): void {
+    const writableHost = payload.writable === true;
+    const sessions = Array.isArray(payload.sessions) ? payload.sessions : [];
+    clearSessionViews();
+    hostWritable = writableHost;
+    state.hostAllowsInput = writableHost;
+    state.hasWorkspace = true;
+    state.ready = true;
+    applyPermissionUI(writable);
+
+    for (const raw of sessions) {
+      if (!raw || typeof raw !== "object") {
+        continue;
+      }
+      const summary = raw as Partial<WorkspaceSessionSummary>;
+      if (typeof summary.id !== "string" || !isWorkspaceSessionId(summary.id)) {
+        continue;
+      }
+      createSessionView({
+        id: summary.id,
+        title: typeof summary.title === "string" ? summary.title : t("Terminal", "终端"),
+        cols: typeof summary.cols === "number" ? summary.cols : 100,
+        rows: typeof summary.rows === "number" ? summary.rows : 32,
+        closable: summary.closable === true,
+        kind: typeof summary.kind === "string" ? summary.kind : undefined,
+      });
+    }
+
+    if (sessionViews.size > 0) {
+      hideOverlay();
+      elements.mobileInputUi.hidden = !(writable && writableHost);
+      activeView = activeView ?? (sessionViews.values().next().value as SessionView | undefined) ?? null;
+      if (activeView) {
+        activateSession(activeView.id);
+      }
+    } else {
+      showWorkspaceEmpty();
+    }
+
+    updateInputAvailability();
+    if (writable && !writableHost) {
+      showToast(t("This workspace does not allow remote input.", "这个工作区没有开放远程输入。"), "error");
+    }
+    if (typeof payload.ttl === "number" && payload.ttl > 0) {
+      elements.reconnectStatus.textContent = t(
+        `About ${Math.ceil(payload.ttl / 60)} minutes left`,
+        `工作区剩余约 ${Math.ceil(payload.ttl / 60)} 分钟`,
+      );
+    } else {
+      elements.reconnectStatus.textContent = t("Live connection", "实时连接");
+    }
+  }
+
+  function handleSessionEvent(payload: HostFrame): void {
+    const event = typeof payload.event === "string" ? payload.event : "";
+    if (event === "error") {
+      const message =
+        typeof payload.message === "string"
+          ? payload.message
+          : t("The terminal operation failed.", "终端操作失败。");
+      showToast(message, "error", 5_000);
+      return;
+    }
+    if (event === "ended") {
+      const message =
+        typeof payload.message === "string"
+          ? payload.message
+          : t("The workspace has ended.", "工作区已结束。");
+      endWorkspace(message);
+      return;
+    }
+    const raw = payload.session;
+    if (!raw || typeof raw !== "object") {
+      return;
+    }
+    const summary = raw as Partial<WorkspaceSessionSummary>;
+    if (typeof summary.id !== "string" || !isWorkspaceSessionId(summary.id)) {
+      return;
+    }
+    if (event === "add") {
+      const view = createSessionView({
+        id: summary.id,
+        title: typeof summary.title === "string" ? summary.title : t("Terminal", "终端"),
+        cols: typeof summary.cols === "number" ? summary.cols : 100,
+        rows: typeof summary.rows === "number" ? summary.rows : 32,
+        closable: summary.closable === true,
+        kind: typeof summary.kind === "string" ? summary.kind : undefined,
+      });
+      if (view) {
+        hideOverlay();
+        activateSession(view.id);
+        showToast(t(`${view.title} created`, `${view.title} 已创建`));
+      }
+    } else if (event === "remove") {
+      removeSessionView(summary.id);
+    }
+  }
+
+  function handleSessionMeta(payload: HostFrame): void {
+    const sid = typeof payload.sid === "string" ? payload.sid : "";
+    if (!isWorkspaceSessionId(sid)) {
+      return;
+    }
+    let view = sessionViews.get(sid);
+    if (!view) {
+      const title =
+        typeof payload.title === "string" ? payload.title : t("Terminal", "终端");
+      view = createSessionView({
+        id: sid,
+        title,
+        cols: typeof payload.cols === "number" ? payload.cols : 100,
+        rows: typeof payload.rows === "number" ? payload.rows : 32,
+      }) ?? undefined;
+    }
+    if (!view) {
+      return;
+    }
+    const cols = Number(payload.cols);
+    const rows = Number(payload.rows);
+    if (Number.isInteger(cols) && Number.isInteger(rows) && cols >= 10 && rows >= 3) {
+      view.cols = cols;
+      view.rows = rows;
+      view.terminal.resize(cols, rows);
+    }
+    state.hostAllowsInput = payload.writable !== false;
+    hostWritable = state.hostAllowsInput;
+    if (typeof payload.title === "string" && payload.title.trim()) {
+      view.title = payload.title.trim().slice(0, 160);
+    }
+    view.exited = false;
+    hideOverlay();
+    renderSessionTabs();
+    if (activeView?.id === view.id) {
+      elements.sessionTitle.textContent = view.title;
+      elements.hostSize.textContent = `${view.cols} × ${view.rows}`;
+      document.title = `${view.title} · TTYBeam`;
+      scheduleTerminalFit();
+    }
+    if (typeof payload.ttl === "number" && payload.ttl > 0) {
+      elements.reconnectStatus.textContent = t(
+        `About ${Math.ceil(payload.ttl / 60)} minutes left`,
+        `工作区剩余约 ${Math.ceil(payload.ttl / 60)} 分钟`,
+      );
+    }
+    if (writable && !state.hostAllowsInput) {
+      showToast(t("The source computer does not allow remote input.", "源电脑没有开放远程输入。"), "error");
+    }
+    updateInputAvailability();
+  }
+
+  function writeTerminal(view: SessionView, bytes: Uint8Array): Promise<void> {
     return new Promise((resolve) => {
-      terminal.write(bytes, resolve);
+      view.terminal.write(bytes, resolve);
     });
   }
 
-  function showSnapshotWarning(
-    reason: "duplicate" | "out_of_order" | "too_many_chunks" | "invalid",
-    seq: number,
-    expectedSeq: number,
-  ): void {
+  function showSnapshotWarning(result: SnapshotAcceptResult): void {
+    if (result.kind !== "ignored") {
+      return;
+    }
     const now = Date.now();
     if (now - snapshotWarningAt < 1_200) {
       return;
     }
     snapshotWarningAt = now;
-
     const copy = {
-      duplicate: `回放分片 #${seq} 重复，已忽略。可继续接收。`,
-      out_of_order: `回放分片乱序（收到 #${seq}，等待 #${expectedSeq}），已忽略。可重试连接恢复回放。`,
-      too_many_chunks: "回放超过 128 片，已停止拼接。实时输出不受影响；可重试连接恢复。",
-      invalid: "回放分片格式无效，已忽略。请重新连接恢复屏幕。",
+      duplicate: t(
+        `Replay chunk #${result.seq} was already received; it was ignored.`,
+        `回放分片 #${result.seq} 重复，已忽略。`,
+      ),
+      out_of_order: t(
+        `Replay chunk arrived out of order (got #${result.seq}, waiting for #${result.expectedSeq}); it was ignored.`,
+        `回放分片乱序（收到 #${result.seq}，等待 #${result.expectedSeq}），已忽略。`,
+      ),
+      too_many_chunks: t(
+        "Replay exceeded 128 chunks; assembly stopped.",
+        "回放超过 128 片，已停止拼接。",
+      ),
+      invalid: t("Replay chunk format is invalid; it was ignored.", "回放分片格式无效，已忽略。"),
     } as const;
-    showToast(copy[reason], "error", 5_500);
-    elements.reconnectStatus.textContent = "回放分片异常 · 可重试";
+    showToast(copy[result.reason], "error", 5_500);
+    elements.reconnectStatus.textContent = t("Replay problem · retry available", "回放分片异常 · 可重试");
   }
 
-  function queueInput(text: string): void {
+  function queueInput(sid: string, text: string): void {
     if (!text) {
       return;
     }
-    if (!canSendInput() || !keys.inputKey) {
+    if (!canSendInput(sid)) {
       showToast(
-        state.ready ? "当前会话没有输入权限。" : "尚未连接，输入没有发送。",
+        state.ready
+          ? t("This terminal does not accept input.", "当前终端没有输入权限。")
+          : t("Not connected yet; input was not sent.", "还没连上，输入没有发送。"),
+        "error",
+      );
+      return;
+    }
+    const chunks = splitUtf8Input(text);
+    queueEncryptedPayloads(
+      chunks.map((chunk) => buildInputFramePayload(sid, chunk)),
+    );
+  }
+
+  function createRemoteSession(): void {
+    if (!canUseRemoteInput()) {
+      showToast(t("You cannot create a terminal right now.", "当前没有创建终端的权限。"), "error");
+      return;
+    }
+    const cols = activeView?.terminal.cols ?? 100;
+    const rows = activeView?.terminal.rows ?? 32;
+    queueEncryptedPayloads([buildCreateSessionPayload(cols, rows)]);
+  }
+
+  function closeRemoteSession(sid: string): void {
+    if (!canUseRemoteInput()) {
+      showToast(t("You cannot close this terminal.", "当前没有关闭终端的权限。"), "error");
+      return;
+    }
+    queueEncryptedPayloads([buildCloseSessionPayload(sid)]);
+  }
+
+  function queueEncryptedPayloads(payloads: unknown[]): void {
+    if (!canUseRemoteInput() || !keys.inputKey) {
+      showToast(
+        state.ready
+          ? t("This workspace does not allow input.", "当前工作区没有输入权限。")
+          : t("Not connected yet; the action was not sent.", "还没连上，操作没有发送。"),
         "error",
       );
       return;
     }
 
-    const chunks = splitUtf8Input(text);
     const generation = connectGeneration;
     const connectionViewerId = viewerId;
     const connectionSocket = socket;
 
     inputQueue = inputQueue
       .then(async () => {
-        if (
-          !canSendInput() ||
-          !keys.inputKey ||
-          !connectionSocket ||
-          !connectionViewerId ||
-          connectionSocket.readyState !== WebSocket.OPEN
-        ) {
+        if (!canUseRemoteInput() || !keys.inputKey) {
           return;
         }
-
-        for (const chunk of chunks) {
+        for (const payload of payloads) {
           if (
             generation !== connectGeneration ||
             viewerId !== connectionViewerId ||
             socket !== connectionSocket ||
-            !canSendInput() ||
-            !keys.inputKey ||
-            connectionSocket.readyState !== WebSocket.OPEN
+            !connectionSocket ||
+            connectionSocket.readyState !== WebSocket.OPEN ||
+            !keys.inputKey
           ) {
             return;
           }
-
           const seq = nextInputSeq;
           const frame = await sealInputFrame(
             keys.inputKey,
-            buildInputFramePayload(chunk),
+            payload,
             session.roomId,
-            connectionViewerId,
+            connectionViewerId ?? "",
             seq,
           );
           if (
@@ -810,16 +1305,21 @@ async function boot(session: ViewerSession): Promise<void> {
         }
       })
       .catch(() => {
-        showToast("输入加密失败，本次按键未发送。", "error");
+        showToast(
+          t(
+            "Could not encrypt the action; nothing was sent.",
+            "操作加密失败，这次输入没有发出去。",
+          ),
+          "error",
+        );
       });
   }
 
   function sendQuickText(text: string): void {
-    if (!canSendInput()) {
-      showToast("当前为只读或尚未连接，不能发送输入。", "error");
+    if (!activeView) {
       return;
     }
-    queueInput(text);
+    queueInput(activeView.id, text);
   }
 
   function wireQuickKeys(): void {
@@ -854,7 +1354,7 @@ async function boot(session: ViewerSession): Promise<void> {
   function closeImeComposer(): void {
     elements.imeComposer.hidden = true;
     if (!window.matchMedia("(pointer: coarse)").matches) {
-      terminal.focus();
+      activeView?.terminal.focus();
     }
   }
 
@@ -864,7 +1364,7 @@ async function boot(session: ViewerSession): Promise<void> {
 
     elements.imeInput.addEventListener("compositionstart", () => {
       composingIme = true;
-      elements.imeCompositionHint.textContent = "输入法组合中…";
+      elements.imeCompositionHint.textContent = t("Composing…", "输入法组合中…");
     });
     elements.imeInput.addEventListener("compositionend", () => {
       composingIme = false;
@@ -888,31 +1388,51 @@ async function boot(session: ViewerSession): Promise<void> {
 
   function sendImeText(withEnter: boolean): void {
     const text = elements.imeInput.value;
-    if (!text) {
+    if (!text || !activeView) {
       return;
     }
-    if (!canSendInput()) {
-      showToast("当前没有可用的输入通道，文本未发送。", "error");
+    if (!canSendInput(activeView.id)) {
+      showToast(
+        t(
+          "This terminal has no input channel right now; the text was not sent.",
+          "当前终端没有可用的输入通道，文本没有发出去。",
+        ),
+        "error",
+      );
       return;
     }
-    queueInput(text + (withEnter ? "\r" : ""));
+    queueInput(activeView.id, text + (withEnter ? "\r" : ""));
     elements.imeInput.value = "";
     elements.imeInput.focus();
+  }
+
+  function updateCopyAvailability(): void {
+    const hasSelection = Boolean(activeView?.terminal.hasSelection());
+    elements.copySelection.toggleAttribute("data-ready", hasSelection);
+    elements.copySelection.setAttribute("aria-disabled", String(!hasSelection));
   }
 
   function wireCopySelection(): void {
     elements.copySelection.setAttribute("aria-disabled", "true");
     elements.copySelection.addEventListener("click", async () => {
-      const selection = terminal.getSelection();
+      const selection = activeView?.terminal.getSelection() ?? "";
       if (!selection) {
-        showToast("先在终端中选中文字，再点复制。");
+        showToast(t("Select some terminal text first, then copy.", "先在终端里选中文字，再点复制。"));
         return;
       }
       try {
         await navigator.clipboard.writeText(selection);
-        showToast(`已复制 ${selection.length} 个字符`);
+        showToast(
+          t(`Copied ${selection.length} characters`, `已复制 ${selection.length} 个字符`),
+        );
       } catch {
-        showToast("浏览器没有授予剪贴板权限。请使用系统选择菜单复制。", "error");
+        showToast(
+          t(
+            "The browser denied clipboard access. Use the system selection menu to copy.",
+            "浏览器没有给剪贴板权限。请用系统选择菜单复制。",
+          ),
+          "error",
+        );
       }
     });
   }
@@ -920,17 +1440,26 @@ async function boot(session: ViewerSession): Promise<void> {
   function scheduleReconnect(): void {
     const delay = reconnectDelays[Math.min(reconnectAttempt, reconnectDelays.length - 1)];
     reconnectAttempt += 1;
-    setConnection("offline", "连接已断开");
+    setConnection("offline", t("Connection lost", "连接已断开"));
     updateInputAvailability();
     elements.overlay.classList.remove("has-error");
     showOverlay(
-      "CONNECTION LOST",
-      "连接已断开",
-      "发起分享的电脑可能结束了会话，或网络暂时中断。保持此页打开，页面会自动重连。",
-      "若发起分享的电脑已退出，这个链接不会恢复。若只是网络波动，重连后会重新接收会话信息和最近的 PTY 回放。",
+      t("CONNECTION LOST", "连接已断开"),
+      t("Connection lost", "连接已断开"),
+      t(
+        "The source computer may have ended the workspace, or the network may be down. Keep this page open; it will reconnect.",
+        "源电脑可能结束了工作区，也可能是网络断了。页面先别关，会自动重连。",
+      ),
+      t(
+        "If the source computer exited, this link will not come back. If the network recovers, the page will receive the terminals again.",
+        "如果源电脑已经退出，这条链接不会恢复。如果只是网络波动，重连后会重新收到全部终端。",
+      ),
       true,
     );
-    elements.reconnectStatus.textContent = `${Math.round(delay / 1_000)} 秒后重连`;
+    elements.reconnectStatus.textContent = t(
+      `Reconnecting in ${Math.round(delay / 1_000)}s`,
+      `${Math.round(delay / 1_000)} 秒后重连`,
+    );
     clearReconnectTimer();
     reconnectTimer = window.setTimeout(connect, delay);
   }
@@ -940,25 +1469,45 @@ async function boot(session: ViewerSession): Promise<void> {
     state.paused = true;
     updateInputAvailability();
     const messages: Record<string, string> = {
-      room_full: "这个房间的连接数已满（协议上限 8 个）。",
-      room_not_found: "relay 上找不到这个房间，发起分享的电脑可能已经结束分享。",
-      auth_failed: "relay 拒绝了认证哈希。链接可能损坏或来自另一场会话。",
-      invalid_hello: "relay 不接受当前页面的握手。",
-      invalid_frame: "relay 拒绝了某个连接帧。",
+      room_full: t(
+        "This workspace is full (the protocol limit is 8 viewers).",
+        "这个工作区的连接数满了（协议上限 8 个）。",
+      ),
+      room_not_found: t(
+        "The relay cannot find this room. The source computer may have ended the share.",
+        "relay 上找不到这个房间，源电脑可能已经结束分享。",
+      ),
+      auth_failed: t(
+        "The relay rejected the authentication hash. The link may be damaged or belong to another session.",
+        "relay 拒绝了认证哈希。链接可能损坏，或者来自另一场会话。",
+      ),
+      invalid_hello: t(
+        "The relay rejected this page's handshake.",
+        "relay 不接受当前页面的握手。",
+      ),
+      invalid_frame: t("The relay rejected a connection frame.", "relay 拒绝了某个连接帧。"),
     };
-    const text = messages[code] ?? (serverMessage || "relay 返回了一个无法识别的错误。");
-    rejectConnection(`relay 错误 · ${code}`, text);
+    const text =
+      messages[code] ??
+      (serverMessage || t("The relay returned an unknown error.", "relay 返回了一个无法识别的错误。"));
+    rejectConnection(t(`Relay error · ${code}`, `relay 错误 · ${code}`), text);
   }
 
   function rejectConnection(title: string, text: string): void {
-    setConnection("error", "连接失败");
+    setConnection("error", t("Connection failed", "连接失败"));
     elements.overlay.classList.add("has-error");
-    showOverlay("RELAY ERROR", title, text, "检查 relay 地址或稍后重试。", true);
-    elements.reconnectStatus.textContent = "等待手动重试";
+    showOverlay(
+      t("RELAY ERROR", "中转服务错误"),
+      title,
+      text,
+      t("Check the relay address, or retry later.", "检查 relay 地址，或者稍后重试。"),
+      true,
+    );
+    elements.reconnectStatus.textContent = t("Waiting for a manual retry", "等待手动重试");
     closeSocket();
   }
 
-  function endSession(exitCode: number | null): void {
+  function endWorkspace(reason: string): void {
     state.ended = true;
     state.ready = false;
     state.paused = true;
@@ -966,16 +1515,19 @@ async function boot(session: ViewerSession): Promise<void> {
     clearHandshakeTimer();
     updateInputAvailability();
     elements.mobileInputUi.hidden = true;
-    setConnection("ended", "会话已结束");
+    setConnection("ended", t("Workspace ended", "工作区已结束"));
     elements.overlay.classList.remove("has-error");
     showOverlay(
-      "SESSION ENDED",
-      "会话已结束",
-      exitCode === null ? "被分享的 shell 已退出，或分享被主动关闭。" : `被分享的 shell 已退出（code ${exitCode}）。`,
-      "这个链接不能重新打开旧会话。重新分享会生成新的房间和密钥。",
+      t("WORKSPACE ENDED", "工作区已结束"),
+      t("Workspace ended", "工作区已结束"),
+      reason,
+      t(
+        "This link cannot reopen the old workspace. Sharing again creates a new room and new keys.",
+        "这条链接不能重新打开旧工作区。重新分享会生成新的房间和密钥。",
+      ),
       false,
     );
-    elements.reconnectStatus.textContent = "已结束";
+    elements.reconnectStatus.textContent = t("Ended", "已结束");
     elements.hostSize.textContent = "—";
     closeSocket();
   }
@@ -1020,11 +1572,12 @@ async function boot(session: ViewerSession): Promise<void> {
       elements.toast.classList.remove("is-visible");
     }, duration);
   }
+
 }
 
 function viewerName(): string {
   const mobile =
     window.matchMedia("(pointer: coarse)").matches ||
     /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-  return mobile ? "手机浏览器" : "桌面浏览器";
+  return mobile ? t("Mobile browser", "手机浏览器") : t("Desktop browser", "桌面浏览器");
 }

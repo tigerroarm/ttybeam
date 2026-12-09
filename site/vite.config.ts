@@ -41,12 +41,27 @@ const contentTokens: Record<string, string> = {
   "{{DOCS_SELF_HOSTING}}": siteConfig.docs.selfHosting,
   "{{DOCS_FAQ}}": siteConfig.docs.faq,
   "{{DOCS_WAVE}}": siteConfig.docs.wave,
+  "{{DOCS_ZH_QUICKSTART}}": siteConfig.docsZh.quickstart,
+  "{{DOCS_ZH_SECURITY}}": siteConfig.docsZh.security,
+  "{{DOCS_ZH_SELF_HOSTING}}": siteConfig.docsZh.selfHosting,
+  "{{DOCS_ZH_FAQ}}": siteConfig.docsZh.faq,
+  "{{DOCS_ZH_WAVE}}": siteConfig.docsZh.wave,
   "{{LICENSE}}": `${siteConfig.githubRepo}/blob/main/LICENSE`,
   "{{BREW_INSTALL}}": siteConfig.commands.brewInstall,
   "{{CURL_INSTALL}}": siteConfig.commands.curlInstall,
   "{{SHARE}}": siteConfig.commands.share,
-  "{{SHARE_WRITABLE}}": siteConfig.commands.shareWritable,
+  "{{WAVE_SHARE}}": siteConfig.commands.waveShare,
+  "{{WAVE_JOIN}}": siteConfig.commands.waveJoin,
 };
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
 
 export default defineConfig({
   plugins: [
@@ -55,7 +70,7 @@ export default defineConfig({
       name: "ttybeam-content-tokens",
       transformIndexHtml(html) {
         return Object.entries(contentTokens).reduce(
-          (result, [token, value]) => result.replaceAll(token, value),
+          (result, [token, value]) => result.replaceAll(token, escapeHtml(value)),
           html,
         );
       },

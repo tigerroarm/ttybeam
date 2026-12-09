@@ -1,9 +1,10 @@
 # TTYBeam Relay
 
-TTYBeam 的 relay。它管理房间、presence 和消息转发，不解析终端内容，
-也不持有 `out_secret` / `in_secret`。
+TTYBeam 的 relay。一个房间承载一个加密的终端工作区，工作区里可以有多个终端会话；
+relay 只管理房间、presence 和消息转发，不解析会话 ID、终端内容，也不持有
+`out_secret` / `in_secret`。
 
-> 共享终端，不共享屏幕。
+> 终端工作区，换台设备就能打开。
 
 ## 实现
 
@@ -18,7 +19,7 @@ TTYBeam 的 relay。它管理房间、presence 和消息转发，不解析终端
 健康检查示例：
 
 ```json
-{"ok":true,"service":"ttybeam-relay","version":"0.1.0","protocol":1}
+{"ok":true,"service":"ttybeam-relay","version":"0.2.0","protocol":1}
 ```
 
 当前公共入口（免费体验，无 SLA）：
@@ -37,7 +38,7 @@ curl -fsS https://ttybeam-relay.difanmu.workers.dev/healthz
 
 ## 协议边界
 
-严格使用 `PROTOCOL.md` 的 wire protocol。成功 hello 后，该连接收到的第一条
+严格使用 `PROTOCOL.zh-CN.md` 的 wire protocol。成功 hello 后，该连接收到的第一条
 服务端消息一定是：
 
 ```json
@@ -48,14 +49,18 @@ curl -fsS https://ttybeam-relay.difanmu.workers.dev/healthz
 `ready` 之后，客户端可能收到 `peer` JSON，也可能直接收到二进制密文；二者
 先后顺序不作保证。hello 后 relay 只转发三类二进制帧：
 
-- `0x01`：host -> 所有 viewer，广播输出。
+- `0x01`：host -> 所有 viewer，广播某个会话的实时输出。
 - `0x02`：viewer -> host；relay 校验明文 `viewer_id` 必须等于当前连接。
-- `0x03`：host -> 指定 `viewer_id` 的 viewer，用于定向回放；relay 只读取并校验
-  target 头，不解析密文。
+- `0x03`：host -> 指定 `viewer_id` 的 viewer，用于工作区信息、会话元数据和定向回放；
+  relay 只读取并校验 target 头，不解析密文。
 
 relay 不解析帧内 nonce、密文、AES-GCM tag、序号语义或明文 JSON。viewer 加入时，
 relay 分配 16 字节随机 `viewer_id`，并在转发该 viewer 的输入帧之前，先向 host
 写入对应的 `peer/join`。
+
+新 viewer 的第一条 host 密文应由 host 用 `0x03` 定向发送 `workspace` 帧，随后再发送
+每个会话的 `meta` 和 snapshot。relay 看不到这些 JSON 类型，只按 target 转发；因此
+工作区枚举、会话切换和只读/可写权限都在 host/viewer 的应用层处理。
 
 ### auth 口径
 
@@ -76,6 +81,7 @@ URL query，也不会被 relay 记录。
 - query 只允许一个 `room`；出现 `k`、`i` 或其他额外参数直接拒绝。
 - host 必须先创建房间；一个房间同时只有一个 host。
 - viewer 最多 8 个；第 9 个返回 `room_full`。
+- 一个工作区最多 24 个终端；这是 host 本地限制，relay 不解析或统计会话。
 - 连接后 5 秒内必须发送 JSON hello，否则返回 `hello_timeout` 并关闭。
 - `name` 可选，最长 128 个字符；缺省时显示为“主机”或“访客”。
 - TTL 不带时默认 1800 秒；小于 1 或非整数拒绝；大于 7200 秒按 7200 秒
@@ -184,7 +190,7 @@ npx wrangler deploy --dry-run
 
 这个 Worker 可以复制到自己的 Cloudflare 账号部署，再绑定自己的域名；不需要
 使用公共 `workers.dev` 域名。完全脱离 Cloudflare 的自托管需要实现同一
-`PROTOCOL.md` 数据面，客户端通过 relay base URL 切换；本仓库不提供第二种
+`PROTOCOL.zh-CN.md` 数据面，客户端通过 relay base URL 切换；本仓库不提供第二种
 server runtime。
 
 ### 免费额度与扩容
@@ -220,7 +226,7 @@ server runtime。
   证书、独立域名和监控。协议本身不依赖 Cloudflare。
 - Cloudflare 的“中国大陆网络”需要单独的企业方案与合规接入，并不等同于
   普通自定义域名。
-- WebSocket 穿透失败时，浏览器终端会断线；host 应保留重连/结束会话逻辑。
+- WebSocket 穿透失败时，浏览器终端会断线；host 应保留重连/结束整个工作区的逻辑。
 
 relay 只转发端到端加密密文，但这不意味着可以忽略入口安全：房间 ID、连接
 时间和流量元数据对 relay 可见，auth hash 是可进入房间的 bearer 材料，不能
@@ -232,7 +238,8 @@ relay 只转发端到端加密密文，但这不意味着可以忽略入口安�
   只能尽快而非物理瞬时关闭房间。
 - relay 不排队、不回放、不保证慢速客户端一定收到每一帧；PTY snapshot 与重连
   由 host 负责。
-- 不支持 viewer 发送 resize；也不理解只读/可写的应用层权限。
+- relay 不理解工作区、会话 ID、只读/可写权限或 resize；这些仍在密文内或由 host
+  本地处理。当前浏览器 viewer 不发送任意远端 resize。
 - 入站消息到达 relay 后才能检查 128 KiB 上限，平台自身更大的 WebSocket
   消息仍会先由运行时接收。
 - 房间 auth hash 存在 DO storage 中直到房间关闭/过期；不持久化任何终端内容。
