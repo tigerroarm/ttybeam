@@ -5,6 +5,31 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.3.0] - 2026-12-09
+
+### 新增
+
+- TTYBeam 改成终端优先。`ttybeam`、`ttybeam --shell bash|zsh|fish` 和
+  `ttybeam share -- <命令>` 都能启动通用的远程终端工作区。
+- `--shell` 会同时作用于第一个终端和之后在浏览器里新建的终端。
+- `ttybeam attach` 是接入“已经开着的终端”的通用入口。第一个适配器是
+  Wave Terminal 0.14.5。
+- Homebrew 增加 Apple Silicon 和 Intel macOS 的预编译 bottle，安装时直接倒
+  bottle，不需要在本机编译，也不要求完整的 Command Line Tools。
+
+### 变更
+
+- 主要使用路径改为 Bash、Zsh、Fish 或任意命令。Wave 只作为接入已有面板的
+  可选适配器，不再是产品主入口。
+- `ttybeam wave share` 继续保留，是 `ttybeam attach` 的兼容别名；两个 Wave
+  窗口同步仍可使用 `ttybeam wave join`。
+- 官网、README、快速开始、FAQ、安全说明和自托管说明全部改成先讲通用终端工作区。
+
+### 修复
+
+- 在浏览器里新建的终端会继续使用 `--shell` 选定的 shell，不会退回默认 `$SHELL`。
+- Homebrew 在有匹配 bottle 时不再误走源码编译检查。
+
 ## [0.2.0] - 2026-12-08
 
 ### 新增
@@ -76,5 +101,6 @@
 - 浏览器自动重连保留已接受的输出高水位，降低恶意 relay 用旧首帧扰乱重连的风险。
 - host 使用有界异步发送队列；relay 上行拥塞时结束会话并保护本地 PTY，而不是阻塞 shell。
 
+[0.3.0]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.0
 [0.2.0]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.2.0
 [0.1.0]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.1.0

@@ -1,126 +1,112 @@
-# TTYBeam 与 Wave Terminal
+# 接入已有终端：Wave
 
 [English](en/wave.md) | 简体中文
 
-TTYBeam 可以直接使用当前 Wave 工作区里已有的终端面板，不需要另开一套空白终端。你在一个面板里运行命令，浏览器和另一个 Wave 窗口就能看到同一组面板，并继续输入。
+TTYBeam 平时会自己启动 Bash、Zsh、Fish 或其他命令。这一页只讲可选适配：接入 Wave Terminal 0.14.5 里已经开着的终端面板。
 
-也可以不用 Wave，运行 `ttybeam` 新建一套独立的终端工作区。两种模式的差别放在本文最后。
+## 接入当前工作区
 
-## 发起分享
-
-在 Wave 的任意终端面板里运行：
+在 Wave 的终端面板里运行：
 
 ```sh
-ttybeam wave share
+ttybeam attach
 ```
 
-命令会读取当前 Wave 工作区，列出其他终端面板，并排除正在运行 `ttybeam wave share` 的这个面板。链接打印出来后，用浏览器打开即可。
+TTYBeam 会读取当前 Wave 工作区，把其他终端面板接进来，并排除运行桥接命令的这个面板。链接打印出来后，用浏览器打开。
+
+`ttybeam wave share` 是同一个命令的兼容别名。
 
 分享默认可写。浏览器可以：
 
 - 切换 Wave 里的各个终端面板；
 - 往当前面板输入命令；
-- 点“新终端”，在 Wave 中创建一个真实终端面板；
+- 点“新终端”，在 Wave 中创建真实终端面板；
 - 关闭这次分享创建的面板。
 
-已有的 Wave 面板没有关闭按钮。它们的生命周期仍由 Wave 管理，浏览器只负责显示和输入。
+Wave 原有面板没有关闭按钮。它们由 Wave 管理，浏览器只负责显示和输入。
 
-只读模式：
-
-```sh
-ttybeam wave share --read-only
-```
-
-只读链接仍能切换并观看所有面板，但不能输入、新建或关闭终端。
-
-需要限制分享范围时，可以排除某些面板：
+只读分享：
 
 ```sh
-ttybeam wave share --exclude BLOCK_ID --exclude ANOTHER_BLOCK_ID
+ttybeam attach --read-only
 ```
 
-指定其他工作区：
+只读链接可以切换并观看所有面板，不能输入、新建或关闭终端。
+
+选择工作区或排除面板：
 
 ```sh
-ttybeam wave share --workspace WORKSPACE_ID
+ttybeam attach --workspace WORKSPACE_ID
+ttybeam attach --exclude BLOCK_ID --exclude ANOTHER_BLOCK_ID
 ```
 
-默认使用 Wave 注入的 `WAVETERM_WORKSPACEID`。
+`--workspace` 默认取 `WAVETERM_WORKSPACEID`。
 
-## 新终端和关闭权限
+## 在浏览器里新建终端
 
-浏览器里的“新终端”会调用 Wave 的本地 RPC，在当前标签页里创建终端面板，再启动对应的终端进程。这个面板会像 Wave 自己创建的终端一样出现在界面里。
+浏览器里的“新终端”按钮会调用 Wave 的本地 RPC，在当前标签里创建终端面板并启动 shell。新面板会像 Wave 自己创建的终端一样出现在布局里。
 
-分享创建的面板带 `closable` 标记。浏览器点关闭时，TTYBeam 调用 Wave 删除这个面板。分享结束时，这类面板也会被清理。
-
-原有 Wave 面板不带 `closable` 标记。即使有人伪造关闭请求，主机也会拒绝。要关闭它们，仍需在 Wave 里操作。
+这次分享创建的面板带 `closable` 标记。查看端关闭它或分享结束时，TTYBeam 会请求 Wave 删除这些面板。原有面板没有这个标记，即使伪造关闭请求，主机也会拒绝。
 
 ## 在第二个 Wave 窗口打开
 
-在第二个 Wave 的终端面板里运行：
+复制发起端打印的完整链接，在另一台电脑的 Wave 终端里运行：
 
 ```sh
 ttybeam wave join 'https://ttybeam.pages.dev/t/<room>#k=...&i=...' --split right
 ```
 
-TTYBeam 会在当前标签页里创建一个 Web 面板，用完整分享链接打开页面。`--split` 支持：
+`--split` 支持 `right`、`down` 和 `tab`。命令会创建 Wave Web 面板，连到同一个房间。两个 Wave 窗口和普通浏览器看到的是同一组终端。
 
-```text
-right   在右侧拆分（默认）
-down    在下方拆分
-tab     不拆分，放在当前布局里
-```
+完整链接会写进 Wave 的本地面板配置。`#k` 和 `#i` 分别是输出密钥和输入密钥。这个面板，以及导出的 Wave 工作区配置，都要像密码一样保管。
 
-完整链接会写进 Wave 的本地面板配置。`#k` 和 `#i` 是解密和输入的密钥，因此这个 Web 面板本身就是凭据。把 Wave 工作区备份、导出或发给别人时，要连同这些面板一起考虑风险。
+`wave join` 打开的是 TTYBeam 查看端，不会复制源 Wave 的布局。窗口和面板布局仍由第二个 Wave 管理。
 
-`wave join` 只是在 Wave 里打开一个普通 Web 面板；真正显示终端的是浏览器页面。
-要用这条命令，接收端的电脑需要已经装好 Wave 和 TTYBeam。只用浏览器接收时，接收端不需要安装 TTYBeam，也不需要 Wave。
+## Wave RPC 和版本
 
-## Wave 本地 RPC 和版本
-
-Wave 会给它启动的终端进程注入 `WAVETERM_JWT`。TTYBeam 使用这个 JWT 连接本机 Wave socket，调用以下能力：
+Wave 会给它启动的终端进程注入 `WAVETERM_JWT`。TTYBeam 用这个值连接本地 Wave socket，完成这些操作：
 
 - 列出当前工作区的面板；
-- 读取终端快照；
 - 订阅终端输出；
-- 向终端写入输入；
-- 创建和删除分享自己创建的面板；
-- 读取标签名称；
-- 在 `wave join` 中创建 Web 面板。
+- 发送输入和尺寸调整；
+- 创建、删除本次分享创建的面板；
+- 创建 `wave join` 使用的 Web 面板。
 
-当前实现已在 Wave 0.14.5 上实测。它使用的是 Wave 内部 RPC，不是公开插件 API，也没有稳定兼容承诺。Wave 修改命令名、字段或权限模型后，桥接可能失效。
+当前按 Wave 0.14.5 实测。桥接使用 Wave 内部 RPC，不是公开插件 API；Wave 升级后可能改变接口，导致接入失败。
 
-JWT 只用于本机 WebSocket。TTYBeam 不会把它放进中继消息或页面脚本。可写分享仍能在 Wave 终端里读取环境变量，所以对方可能看到这个 JWT；这与把终端交给对方操作是同一层风险。详见 [安全说明](security.md)。
+可写分享拿到的是真实 Wave shell。这个 shell 可以打印 `WAVETERM_JWT` 和其他环境变量。TTYBeam 不把 JWT 放进中继流量，但拿到 shell 的人可以在本机终端里读到它。风险说明见 [安全文档](security.md)。
 
-## 与独立模式的区别
+其他终端软件里已经在运行的 shell，如果软件没有提供本地终端接口，TTYBeam 接不进来。可以用 `ttybeam` 或 `ttybeam share` 新开一个共享 shell。
 
-| 项目 | `ttybeam` / `ttybeam share` | `ttybeam wave share` |
+## 和新建终端工作区的区别
+
+| 项目 | `ttybeam` / `ttybeam share` | `ttybeam attach` |
 | --- | --- | --- |
-| 终端来源 | TTYBeam 自己启动的终端 | 当前 Wave 工作区已有的终端面板 |
-| 浏览器能输入 | 默认可以 | 默认可以 |
-| 浏览器新建终端 | 新建 TTYBeam 终端 | 在 Wave 里新建真实终端面板 |
-| 原有终端能否从浏览器关闭 | 初始终端不能，浏览器新建的可以 | Wave 原有面板不能，分享新建的可以 |
-| 是否需要 Wave | 不需要 | 需要，并在 Wave 终端面板内运行 |
-| 稳定性 | 只依赖 TTYBeam 和本地终端 | 另受 Wave 本地 RPC 版本影响 |
+| 终端来源 | TTYBeam 新建的 PTY | Wave 0.14.5 里已经开着的面板 |
+| shell 选择 | `$SHELL`、`--shell` 或命令 | 每个 Wave 面板原来的 shell |
+| 浏览器新建终端 | 主机上的新 PTY | Wave 里的新面板 |
+| 浏览器关闭终端 | 可以关闭查看端新建的终端 | 可以关闭分享创建的 Wave 面板 |
+| 是否依赖 Wave | 不依赖 | 依赖，而且要在 Wave 里运行 |
+| 兼容范围 | TTYBeam 和主机终端 | 还依赖 Wave 的内部 RPC |
 
-## 常见问题
+## 遇到问题
 
-### 当前面板为什么没有出现在页面里？
+### 运行 `attach` 的面板没被分享
 
-`ttybeam wave share` 会自动排除运行桥接命令的面板。它需要保持运行，不能把自己的输出再分享给自己。要使用这个面板里的终端，请在另一个 Wave 终端面板里启动分享。
+这个面板正在承载桥接进程，分享它会形成回环。要分享这个面板，请在另一个 Wave 终端里启动分享。
 
-### 浏览器里没有“新终端”按钮
+### 找不到 `WAVETERM_JWT`
 
-检查链接是否来自 `--read-only` 分享，以及发起分享的进程是否仍在运行。只读链接不能改动工作区。
+请在 Wave 的终端面板里运行 `ttybeam attach`。普通系统终端没有这个环境变量。
 
-### Wave 中的面板存在，但浏览器没有输出
+### Wave 升级后桥接失效
 
-先确认发起分享的进程还在，再检查 Wave 版本是否仍是 0.14.5 附近。桥接连接断开时，TTYBeam 会结束整个分享，避免留下只能看旧画面的页面。
+适配器按 Wave 0.14.5 实测，内部 RPC 变化后可能失效。可以先改用 `ttybeam` 新开终端，等适配器更新。
 
-### 两个 Wave 窗口看到的是同一组终端吗？
+### 查看端认证失败
 
-是。`wave join` 打开的 Web 面板连接同一个房间和同一组密钥。两边看到的输出、输入和新建终端都会同步到源 Wave 工作区。
+使用完整链接，包括 `#k=...&i=...`。`wave join` 创建的 Wave Web 面板也要保留完整 URL。
 
-## 致谢
+## 项目关系
 
-TTYBeam 的 Wave 集成参考了 [Wave Terminal](https://github.com/wavetermdev/waveterm) 的面板、终端和 RPC 设计。TTYBeam 是独立项目，Wave 团队没有参与开发，也没有为它背书。
+TTYBeam 是独立项目。Wave 团队没有参与开发，也没有为它背书。

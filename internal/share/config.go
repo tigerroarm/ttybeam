@@ -11,14 +11,22 @@ import (
 const Product = "TTYBeam"
 
 type Config struct {
-	RelayURL  string
-	ViewerURL string
-	TTL       time.Duration
-	Name      string
-	Writable  bool
-	NoQR      bool
-	JSON      bool
-	Command   []string
+	RelayURL          string
+	ViewerURL         string
+	TTL               time.Duration
+	Name              string
+	Writable          bool
+	NoQR              bool
+	JSON              bool
+	Command           []string
+	NewSessionCommand []string
+}
+
+func (c Config) commandForNewSession() []string {
+	if len(c.NewSessionCommand) > 0 {
+		return append([]string(nil), c.NewSessionCommand...)
+	}
+	return defaultCommand()
 }
 
 type WaveConfig struct {

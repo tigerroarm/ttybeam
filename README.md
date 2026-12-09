@@ -1,20 +1,18 @@
 # TTYBeam
 
-English | [简体中文](README.zh-CN.md)
+[简体中文](README.zh-CN.md)
 
-**Your terminal workspace, anywhere.**
+**Share any terminal. Use it anywhere. No screen sharing.**
 
-TTYBeam opens the same terminal workspace in a browser or a second Wave window. Switch panes, type commands, create terminals, or close terminals that the share created. The live shells stay on the source machine; your desktop is never streamed.
+TTYBeam leaves the shell processes on your computer and puts a live terminal workspace in a browser. Start Bash, Zsh, Fish, or any command. The other device gets terminal input and output, not your desktop.
 
 ```sh
-# Start a new TTYBeam terminal workspace
-ttybeam
-
-# Share the terminal panes already open in Wave
-ttybeam wave share
+ttybeam                 # start $SHELL and print a link
+ttybeam --shell zsh     # choose the shell for the whole workspace
+ttybeam share -- fish   # run any command instead
 ```
 
-The command prints one link. Open it on another device, or open the same link inside another Wave window. Both windows stay on the same live terminal sessions. The host process must stay running; stop it or let the share expire, and the link stops working.
+Open the printed link on another computer or phone. Shares are writable by default: the viewer can type, switch terminals, and start more shells. The host process must stay running; stop it or let the share expire, and the link stops working.
 
 <p align="center">
   <img src="site/public/brand/og.png" alt="TTYBeam terminal workspace in a browser" width="100%">
@@ -24,42 +22,54 @@ The command prints one link. Open it on another device, or open the same link in
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Wire protocol](https://img.shields.io/badge/wire%20protocol-v1-6fbf8b.svg)](PROTOCOL.md)
 
-## Two ways to use it
+## What you get
 
-### Standalone
+- One browser workspace with up to 24 live terminals.
+- Bash, Zsh, Fish, shells with custom startup files, and ordinary CLI programs.
+- A writable link by default. `--read-only` removes input and workspace controls.
+- Up to 8 simultaneous viewers, all seeing the same sessions.
+- A relay that forwards encrypted terminal frames and never receives the share keys.
+- No browser extension, desktop capture, or remote-desktop protocol.
 
-`ttybeam` creates a terminal workspace owned by TTYBeam. It starts with one shell, and a writable browser session can add more terminals.
+Every terminal is a normal PTY owned by the host. TTYBeam does not run your commands in a sandbox or on the relay.
+
+## Common commands
 
 ```sh
 ttybeam
-ttybeam share                 # same thing
-ttybeam share -- bash -l      # start a specific command
-ttybeam share --read-only     # watch only
+ttybeam --shell bash
+ttybeam --shell zsh
+ttybeam --shell fish
+ttybeam share -- ssh build-box
+ttybeam share --read-only
 ```
 
-Standalone mode manages only the shells it starts. Use Wave mode for terminals that are already open in Wave.
+`--shell` starts that shell for the first terminal and for terminals created later from the browser. A command placed after `--` is used only for the first terminal.
 
-### Wave
+The default lifetime is 30 minutes. Use `--ttl 45m` or `--ttl 2h`; the maximum is two hours.
 
-Run this inside a Wave terminal pane:
+## Existing terminal panes
+
+The commands above start terminals controlled by TTYBeam. Some terminal apps also expose their existing panes through a local API, so TTYBeam can attach those panes as well.
+
+The current adapter supports Wave Terminal 0.14.5. Run this inside a Wave terminal pane:
+
+```sh
+ttybeam attach
+```
+
+TTYBeam attaches the other terminal panes in the current Wave workspace and leaves out the pane running the bridge. A writable viewer can switch panes, type into them, and create real Wave terminals. Existing Wave panes cannot be deleted from the browser; only panes created by the share carry a close control.
+
+Compatibility aliases and the two-Wave workflow:
 
 ```sh
 ttybeam wave share
-```
-
-TTYBeam shares the other terminal panes in the current Wave workspace. It leaves out the pane running the bridge, so the command does not share its own terminal. The browser can switch between the real Wave panes and type into them.
-
-Clicking **New terminal** creates a real terminal pane in Wave. The browser can close panes created by that share. It cannot delete the Wave panes that were already there.
-
-To open the same share inside another Wave window:
-
-```sh
 ttybeam wave join 'https://ttybeam.pages.dev/t/<room>#k=...&i=...' --split right
 ```
 
-`--split` accepts `right`, `down`, or `tab`. The full URL is stored in the local Wave block configuration, including the part after `#`. Treat that Wave block as a credential.
+`--split` accepts `right`, `down`, or `tab`. The full viewer URL, including the key fragment, is stored in the local Wave pane configuration. Treat that pane as a credential.
 
-Wave mode uses Wave's local RPC socket through the `WAVETERM_JWT` that Wave provides to its terminal processes. It was tested with Wave 0.14.5 and is tied to the RPC shape of that version. It is not a public Wave plugin API and may break when Wave changes.
+The Wave bridge uses Wave's internal local RPC, not a stable public plugin API. It is tested against Wave 0.14.5 and may break after a Wave update. An already-running shell that does not expose a local control API cannot be attached; start it through `ttybeam` or `ttybeam share` instead.
 
 ## Install
 
@@ -69,14 +79,17 @@ Homebrew:
 brew install tigerroarm/tap/ttybeam
 ```
 
+Releases publish prebuilt Homebrew bottles for Apple Silicon and Intel macOS, so a normal
+install does not compile TTYBeam or require a full local toolchain. If Homebrew still tries
+to build from source, run `brew update` to refresh the tap and try again.
+
 Install script:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/tigerroarm/ttybeam/main/install.sh | sh
 ```
 
-The script downloads the latest GitHub Release, checks the archive against `SHA256SUMS`, and installs to `~/.local/bin`.
-It follows your shell locale. Set `TTYBEAM_LANG=en` or `TTYBEAM_LANG=zh` to choose the installer language.
+The script downloads the latest GitHub Release, checks the archive against `SHA256SUMS`, and installs to `~/.local/bin`. It follows your shell locale; set `TTYBEAM_LANG=en` or `TTYBEAM_LANG=zh` to choose the installer language.
 
 From source:
 
@@ -89,23 +102,17 @@ make build
 
 TTYBeam runs on macOS, Linux, and Windows through WSL. The browser needs WebSocket and WebCrypto support.
 
-## Web viewer
-
-One link opens one workspace. Every terminal appears as a tab. With a writable link you can type, switch terminals, create terminals, and close terminals that carry a close button. With `--read-only`, you can watch and switch tabs but cannot send input or change the workspace.
-
-A browser receiver does not install anything. `wave join` runs inside Wave, so that device needs both Wave and the TTYBeam binary. Send the link through a trusted channel and keep it out of public issues, screenshots, and logs.
-
 ## Security
 
-A writable link is remote shell access. Anyone with it can act as the host user in every shared terminal: run commands, read files, use credentials available to that user, and change anything that user can change.
+A writable link is remote shell access. Anyone with it can run commands with the host user's permissions, read files, use credentials available to that user, and change anything that user can change.
 
-Terminal frames are encrypted between the host and viewer with AES-256-GCM. HKDF-SHA256 derives separate output and input keys from the secrets in the URL fragment. The relay forwards ciphertext and connection metadata, but it does not receive the terminal keys or `WAVETERM_JWT`.
+Terminal frames use AES-256-GCM. HKDF-SHA256 derives separate output and input keys from the secrets in the URL fragment. A normal browser removes the fragment from the address bar after reading it. The relay forwards ciphertext and connection metadata, but it does not receive terminal plaintext or the share keys.
 
-In standalone mode, TTYBeam creates its own PTYs. In Wave mode, a writable viewer can also type into existing Wave shells. Those shells may have `WAVETERM_JWT` in their environment, and a writable viewer can print it just like any other environment variable. Give a writable Wave share the same trust you give to local control of that Wave session.
+In Wave attach mode, `WAVETERM_JWT` is used only on the source machine to reach Wave's local socket. TTYBeam does not send it to the relay or viewer. A writable viewer can still print environment variables from a real Wave shell, including `WAVETERM_JWT`, so give that share the same trust as local control of the Wave session.
 
-The URL is a bearer credential. There are no accounts, per-viewer roles, or per-session permissions. Revoking access means ending the whole share.
+The URL is a bearer credential. There are no accounts, per-viewer roles, or per-session permissions. Ending the share is the only way to revoke the whole workspace.
 
-The project has not had a third-party security audit and has no security SLA. See [docs/en/security.md](docs/en/security.md) for the threat model and [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
+The project has not had a third-party security audit and has no security SLA. See [docs/en/security.md](docs/en/security.md) for the threat model and [SECURITY.md](SECURITY.md) for vulnerability reporting.
 
 ## Self-hosting
 
@@ -126,8 +133,8 @@ You can run the relay on a machine reachable through Tailscale, or put it behind
 ## Limits
 
 - One workspace can expose up to 24 terminal sessions and 8 simultaneous viewers.
-- A standalone share starts with one host-controlled session. Remote users can close sessions they create.
-- Existing Wave panes cannot be closed from the browser. Wave blocks created by the share can be closed from the browser; ending the share also removes those blocks.
+- A share starts with one host-controlled terminal. Viewers can close terminals they create, not the initial terminal.
+- Existing Wave panes stay open when the share ends. Wave panes created by the share are removed.
 - TUI and full-screen programs may not fully recover after a reconnect. TTYBeam replays raw terminal output, not application state.
 - The host must remain online. There is no resume after the share ends.
 - There are no accounts or audit logs.
@@ -137,8 +144,8 @@ You can run the relay on a machine reachable through Tailscale, or put it behind
 
 | Document | Contents |
 | --- | --- |
-| [Quickstart](docs/en/quickstart.md) | Install, share a workspace, use Wave mode, mobile use |
-| [Wave integration](docs/en/wave.md) | Existing panes, two-Wave workflow, version limits |
+| [Quickstart](docs/en/quickstart.md) | Install, choose a shell, share a workspace, use the viewer |
+| [Existing terminals: Wave](docs/en/wave.md) | Attach Wave panes, two-Wave workflow, version limits |
 | [Security](docs/en/security.md) | Keys, URL fragments, relay metadata, Wave JWT risk |
 | [Self-hosting](docs/en/self-hosting.md) | Cloudflare relay, viewer, Tailscale and private networks |
 | [FAQ](docs/en/faq.md) | Common questions and limits |
@@ -163,8 +170,7 @@ npm ci
 npm run check
 ```
 
-The Wave bridge is checked manually against Wave 0.14.5. CI uses a fake local RPC socket
-because the Wave desktop app is not available on hosted runners.
+The Wave adapter is checked manually against Wave 0.14.5. CI uses a fake local RPC socket because the Wave desktop app is not available on hosted runners.
 
 ## License
 

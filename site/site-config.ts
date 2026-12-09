@@ -21,7 +21,9 @@ export const siteConfig = {
     brewInstall: "brew install tigerroarm/tap/ttybeam",
     curlInstall:
       "curl -fsSL https://raw.githubusercontent.com/tigerroarm/ttybeam/main/install.sh | sh",
-    share: "ttybeam share",
+    share: "ttybeam",
+    zsh: "ttybeam --shell zsh",
+    attach: "ttybeam attach",
     waveShare: "ttybeam wave share",
     waveJoin: "ttybeam wave join <url> --split right",
   },

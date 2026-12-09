@@ -6,9 +6,15 @@
 
 ### TTYBeam 是什么？
 
-TTYBeam 把一组终端面板放进浏览器，拿到链接的人可以切换、观看和输入。它不传桌面画面，也不会把浏览器、通知和其他窗口带过去。
+TTYBeam 把一个活着的终端工作区放进浏览器，拿到链接的人可以切换、观看和输入。它不传桌面画面，也不会把浏览器、通知和其他窗口带过去。
 
-这组终端可以来自 TTYBeam 自己启动的终端，也可以来自 Wave 里已经开着的面板。
+主要用法是在发起分享的电脑上启动 Bash、Zsh、Fish 或其他命令。已有终端目前只适配 Wave Terminal 0.14.5。
+
+### 能用哪些 shell？
+
+Bash、Zsh、Fish，以及任何能在普通 PTY 里运行的程序都行。可以用
+`ttybeam --shell bash`、`--shell zsh` 或 `--shell fish`。浏览器里新建的终端也使用这个
+shell；写在 `--` 后面的命令则直接替代 shell。
 
 ### 和屏幕共享有什么区别？
 
@@ -20,27 +26,28 @@ TTYBeam 把一组终端面板放进浏览器，拿到链接的人可以切换、
 
 TTYBeam 用来把一组正在用的终端临时交给另一台设备。长期远程登录通常用 SSH；需要断线后继续运行的会话通常用 tmux；必须看图形界面时用远程桌面。
 
-TTYBeam 不管理 tmux 会话，也不保存独立模式里的终端。
+TTYBeam 不管理 tmux 会话，也不保存普通模式里的终端。
 
 ### 另一台设备要装东西吗？
 
-用浏览器打开链接时不用安装任何软件，只要浏览器支持 WebSocket 和 WebCrypto。用 `wave join` 在第二个 Wave 窗口里打开时，那台设备要装 Wave 和 TTYBeam。
+用浏览器打开链接时不用安装任何软件，只要浏览器支持 WebSocket 和 WebCrypto。用可选的 `wave join` 在第二个 Wave 窗口里打开时，那台设备要装 Wave 和 TTYBeam。
 
 ### 支持 Windows 吗？
 
 主机可以用 WSL 运行。原生 Windows 暂不支持作为主机。浏览器可以在 Windows 上使用。
 
-## Wave
+## 已有终端：Wave
 
 ### 能分享 Wave 里已经打开的终端吗？
 
 能。在 Wave 的终端面板里运行：
 
 ```sh
-ttybeam wave share
+ttybeam attach
 ```
 
 TTYBeam 会列出当前工作区的终端面板，把其他面板加入分享，并排除运行这条命令的面板。
+`ttybeam wave share` 仍然可以用，是兼容别名。
 
 ### 浏览器里新建终端会发生什么？
 
@@ -64,13 +71,13 @@ ttybeam wave join 'https://ttybeam.pages.dev/t/<room>#k=...&i=...' --split right
 
 打开的是 TTYBeam 页面，不是复制源 Wave 的布局。页面里的标签对应源 Wave 分享出来的终端，布局仍由第二个 Wave 自己管理。
 
-### 为什么运行 `wave share` 的面板没被分享？
+### 为什么运行 `attach` 的面板没被分享？
 
 这个面板正在承载桥接进程，分享它会形成回环。TTYBeam 默认排除它。要分享这个面板，请在另一个 Wave 终端面板里启动分享。
 
 ### Wave 升级后还能用吗？
 
-当前实现按 Wave 0.14.5 的本地 RPC 实测。它不是公开插件 API，也没有稳定兼容承诺。Wave 修改 RPC 后可能失效；失效时可以改用独立模式 `ttybeam`。
+当前实现按 Wave 0.14.5 的本地 RPC 实测。它不是公开插件 API，也没有稳定兼容承诺。Wave 修改 RPC 后可能失效；失效时可以先用 `ttybeam` 新开一个工作区。
 
 ### 两个 Wave 之间用的是什么？
 
@@ -80,7 +87,7 @@ ttybeam wave join 'https://ttybeam.pages.dev/t/<room>#k=...&i=...' --split right
 
 ### 默认可写吗？
 
-是。`ttybeam`、`ttybeam share` 和 `ttybeam wave share` 默认生成可写工作区。拿到链接的人可以在被分享的每个终端里执行命令，权限等同于发起分享的电脑上的主机用户。
+是。`ttybeam`、`ttybeam share` 和 `ttybeam attach` 默认生成可写工作区。拿到链接的人可以在被分享的每个终端里执行命令，权限等同于发起分享的电脑上的主机用户。
 
 只读分享加 `--read-only`。
 
@@ -108,7 +115,7 @@ TTYBeam 不会主动把它放进中继消息或页面脚本。这个值只用来
 
 ### 分享前的输出会出现在页面里吗？
 
-独立模式只回放分享开始后 TTYBeam 自己启动的终端输出。Wave 模式会在接入时读取每个面板已有的终端快照，默认最多 512 KiB，因此分享前打印的内容也可能被浏览器看到。
+普通模式只回放分享开始后 TTYBeam 自己启动的终端输出。Wave 适配器会在接入时读取每个面板已有的终端快照，默认最多 512 KiB，因此分享前打印的内容也可能被浏览器看到。
 
 需要减少回放时，可以设置较小的 `--snapshot-size`。
 
@@ -132,7 +139,8 @@ TTYBeam 不会主动把它放进中继消息或页面脚本。这个值只用来
 
 ### 为什么浏览器不能改主机终端大小？
 
-当前浏览器不发送尺寸调整。独立模式的终端保持主机上的尺寸，Wave 已有面板保持 Wave 里的尺寸。浏览器新建 Wave 终端时，会按当前页面的尺寸创建。
+当前浏览器不发送尺寸调整。TTYBeam 自己启动的终端保持主机上的尺寸，Wave 已有面板保持
+Wave 里的尺寸。浏览器新建 Wave 终端时，会按当前页面的尺寸创建。
 
 手机屏幕窄时可能需要滚动查看宽输出。浏览器不会调整主机终端尺寸。
 
@@ -168,7 +176,9 @@ TTYBeam 回放原始终端字节，不保存 vim、htop、lazygit 等程序的�
 
 ### Homebrew 找不到 formula？
 
-先运行 `brew update` 再试一次。仍找不到时，用安装脚本或源码构建。
+先运行 `brew update` 再试一次。仍找不到时，用安装脚本或源码构建。正式发布带有 macOS
+预编译 bottle；如果 Homebrew 开始从源码构建，或者卡在 Command Line Tools 检查，说明 tap
+还是旧的。运行 `brew update` 后重试，或者直接用安装脚本。
 
 ### 安装脚本失败？
 

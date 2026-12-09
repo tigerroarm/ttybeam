@@ -70,12 +70,12 @@ docs: explain Wave Terminal integration boundary
 发布从语义化版本 tag 触发：
 
 ```bash
-./release/check-version.sh 0.2.0
+./release/check-version.sh 0.3.0
 git add .
-git commit -m "release: v0.2.0"
+git commit -m "release: v0.3.0"
 git push origin main
-git tag -a v0.2.0 -m "TTYBeam v0.2.0"
-git push origin v0.2.0
+git tag -a v0.3.0 -m "TTYBeam v0.3.0"
+git push origin v0.3.0
 ```
 
 `check-version.sh` 会核对 CLI、站点、relay 和 CHANGELOG 的版本号。Release workflow

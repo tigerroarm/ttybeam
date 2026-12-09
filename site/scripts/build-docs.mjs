@@ -18,7 +18,7 @@ const documents = [
     source: "docs/en/wave.md",
     route: "docs/en/wave",
     lang: "en",
-    label: "Wave integration",
+    label: "Existing terminals: Wave",
   },
   {
     source: "docs/en/security.md",
@@ -60,7 +60,7 @@ const documents = [
     source: "docs/wave.md",
     route: "docs/wave",
     lang: "zh-CN",
-    label: "Wave 集成",
+    label: "已有终端：Wave",
   },
   {
     source: "docs/security.md",
@@ -171,7 +171,7 @@ function navigation(lang) {
   const base = english ? "/docs/en" : "/docs";
   return [
     ["quickstart", english ? "Quickstart" : "快速开始"],
-    ["wave", english ? "Wave" : "Wave 集成"],
+    ["wave", english ? "Existing terminals" : "已有终端"],
     ["security", english ? "Security" : "安全说明"],
     ["self-hosting", english ? "Self-hosting" : "自托管"],
     ["faq", english ? "FAQ" : "常见问题"],

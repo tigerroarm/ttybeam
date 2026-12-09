@@ -2,19 +2,13 @@
 
 English | [Chinese](../quickstart.md)
 
-TTYBeam puts a live set of terminal panes in a browser or a second Wave window. The source
-computer does not share its desktop. A browser viewer installs nothing. A second Wave window
-needs both Wave and TTYBeam because `ttybeam wave join` runs locally.
-
-The two commands most people need:
+TTYBeam keeps a live terminal workspace on your computer and gives you a browser to control it. Start Bash, Zsh, Fish, or any command. The viewer receives terminal input and output, not your desktop.
 
 ```sh
-ttybeam                    # start a new terminal workspace
-ttybeam wave share         # share the other terminal panes in Wave
+ttybeam
 ```
 
-The command prints one link. Open it on another device. Links are writable by default, so the
-other person can switch terminals, type commands, and create terminals.
+The command starts `$SHELL`, connects to the relay, and prints a link. Open that link on another device. Shares are writable by default.
 
 ## Install
 
@@ -24,7 +18,8 @@ Homebrew on macOS and Linux:
 brew install tigerroarm/tap/ttybeam
 ```
 
-If Homebrew cannot find the formula, run `brew update` and try again.
+The release publishes prebuilt bottles for Apple Silicon and Intel macOS. If Homebrew falls
+back to a source build, run `brew update` to refresh the tap before trying again.
 
 Install script:
 
@@ -32,9 +27,7 @@ Install script:
 curl -fsSL https://raw.githubusercontent.com/tigerroarm/ttybeam/main/install.sh | sh
 ```
 
-The script downloads the archive for the current platform from the latest GitHub Release,
-checks it against `SHA256SUMS`, and installs to `~/.local/bin`. If that directory is not on
-your `PATH`, the script prints the line to add.
+The script downloads the current platform's archive from the latest GitHub Release, checks it against `SHA256SUMS`, and installs to `~/.local/bin`.
 
 Build from source:
 
@@ -47,170 +40,137 @@ make build
 
 Go 1.26.11 or newer is required. Native Windows is not supported as a host; use WSL.
 
-## Start a new workspace
+## Choose a shell
+
+The default is `$SHELL`. To choose a shell explicitly:
 
 ```sh
-ttybeam
+ttybeam --shell bash
+ttybeam --shell zsh
+ttybeam --shell fish
 ```
 
-This is the same as `ttybeam share`. TTYBeam starts one shell and puts it in a new workspace.
-Opening the link shows the terminal tabs, and a writable viewer can type immediately.
-
-Start a specific command:
+The selected shell is also used for terminals created from the browser. To run a specific command instead:
 
 ```sh
 ttybeam share -- bash -l
+ttybeam share -- ssh build-box
 ttybeam share -- vim
 ```
 
-Watch without input:
+The command after `--` belongs to the first terminal only. If that process exits, the share ends.
+
+## Share settings
+
+The default lifetime is 30 minutes:
 
 ```sh
-ttybeam share --read-only
+ttybeam --ttl 45m
+ttybeam --ttl 2h
 ```
 
-Standalone mode manages only the terminals it starts. Use Wave mode for terminals that are
-already open in Wave.
+The maximum is two hours. A watch-only share omits the input key and disables workspace controls:
 
-## Share Wave terminals
+```sh
+ttybeam --read-only
+```
+
+## Use the viewer
+
+The browser opens with a tab for each terminal:
+
+- Click a tab to switch terminals.
+- Type in the terminal or use the mobile shortcut row.
+- **New terminal** creates another shell on the host.
+- A tab with a close button belongs to a terminal created by the share.
+- The initial terminal stays open for the life of the share.
+
+Every viewer shares the same workspace. Up to 8 browser connections and 24 terminals are allowed.
+
+## Existing terminals in Wave
+
+The commands above create terminals owned by TTYBeam. The current adapter for existing panes supports Wave Terminal 0.14.5.
 
 Run this inside a Wave terminal pane:
 
 ```sh
-ttybeam wave share
+ttybeam attach
 ```
 
-TTYBeam reads the current Wave workspace and attaches its other terminal panes. It excludes
-the pane running the bridge. Each browser tab maps to a real Wave pane, and input goes
-straight to that terminal.
+TTYBeam attaches the other terminal panes in the current Wave workspace. It excludes the pane running the bridge, so the command does not share its own terminal.
 
-The default lifetime is 30 minutes, with a maximum of two hours:
+The browser can switch between the real Wave panes, type into them, and create new Wave terminals. Existing Wave panes have no close button. Terminals created by the share can be closed remotely and are removed when the share ends.
+
+Useful attach options:
 
 ```sh
-ttybeam wave share --ttl 45m
-ttybeam wave share --ttl 2h
+ttybeam attach --read-only
+ttybeam attach --ttl 45m
+ttybeam attach --workspace WORKSPACE_ID
+ttybeam attach --exclude BLOCK_ID --exclude ANOTHER_BLOCK_ID
 ```
 
-Read-only share:
+`--workspace` defaults to `WAVETERM_WORKSPACEID`. `ttybeam wave share` remains available as a compatibility alias.
 
-```sh
-ttybeam wave share --read-only
-```
-
-Exclude specific panes:
-
-```sh
-ttybeam wave share --exclude BLOCK_ID --exclude ANOTHER_BLOCK_ID
-```
-
-Choose another Wave workspace:
-
-```sh
-ttybeam wave share --workspace WORKSPACE_ID
-```
-
-The default comes from `WAVETERM_WORKSPACEID`.
-
-The browser's **New terminal** action creates a real terminal pane in Wave. Panes created by
-the share can be closed from the browser. Existing Wave panes cannot. Those share-created
-panes are also removed when the share ends.
-
-The bridge is tested against Wave 0.14.5. It uses Wave's internal RPC, not a public plugin
-API, and can break after a Wave update. Standalone mode remains available if that happens.
+The bridge uses Wave's internal RPC. It is tested against 0.14.5, not a stable public plugin API, and may break after a Wave update. A shell that does not expose a local terminal API cannot be attached; start it with `ttybeam` or `ttybeam share` instead.
 
 ## Open in a second Wave window
 
-Copy the full link printed on the source computer, then run this in a Wave terminal pane on
-the second computer:
+Copy the full link printed on the source computer, then run this in a Wave terminal pane on the other computer:
 
 ```sh
 ttybeam wave join 'https://ttybeam.pages.dev/t/<room>#k=...&i=...' --split right
 ```
 
-`--split` accepts `right`, `down`, or `tab`. The command creates a Wave web pane containing
-the same viewer.
+`--split` accepts `right`, `down`, or `tab`. The command creates a Wave web pane connected to the same room.
 
-The full URL, including the secrets after `#`, is stored in Wave's local pane configuration.
-Treat that web pane as a credential when you back up or export the Wave workspace.
-
-## Use the viewer
-
-After opening a link:
-
-- Use the tabs at the top to switch terminals.
-- Type in the terminal or use the mobile shortcut row.
-- **New terminal** creates another terminal in a writable share.
-- A tab with a close button belongs to a terminal created by this share.
-- Existing Wave panes have no close button.
-- Use the copy control in the header to copy selected terminal text.
-
-A read-only viewer can switch tabs and watch output. It cannot type, create terminals, or
-change the workspace.
-
-Terminal output can include prompts, logs, tokens, and source code. A read-only link still
-shows all of that to anyone who has the link.
+The complete URL, including the secrets after `#`, is stored in Wave's local pane configuration. Treat that pane like a password.
 
 ## End a share
 
 A share ends when:
 
-- you press `Ctrl-]` in a standalone share;
-- you press `Ctrl-C` in the Wave pane that started the bridge;
-- the `ttybeam` process stops;
+- you press `Ctrl-]` in a normal TTYBeam share;
+- you press `Ctrl-C` in the Wave pane running the bridge;
+- the host process stops;
 - the TTL expires;
-- the Wave local RPC connection or relay connection closes.
+- the relay or a required local RPC connection closes.
 
-The link cannot be resumed after the share ends. Wave terminal panes created by the share are
-removed. Existing Wave panes stay open.
+The link cannot be resumed after the share ends. Wave panes created by the share are removed; existing Wave panes stay open.
 
 ## Phone and unreliable networks
 
-Open the normal link in a phone browser. The narrow layout includes Esc, Tab, Ctrl-C, arrow
-keys, and common symbols. For Chinese input, open the IME panel, finish composing locally,
-then send the text or send it with Enter.
+Open the normal link in a phone browser. The narrow layout includes Esc, Tab, Ctrl-C, arrow keys, common symbols, and an IME composer.
 
-Terminal traffic is much smaller than screen video, but WSS still depends on packet loss,
-latency, DNS, and proxies. The page reconnects and receives recent output after a drop.
-Full-screen applications may not recover completely, and a share cannot be restored after
-the host process exits.
+The viewer reconnects after a short network drop and receives recent output. Full-screen applications may not recover completely. A share cannot be restored after the host process exits.
 
-The public relay may be slow or blocked in mainland China. Self-hosting or a custom domain
-changes the entry point; it cannot guarantee reachability across every network.
+The public relay may be slow or blocked in mainland China. A self-hosted relay or custom domain changes the entry point; it cannot guarantee reachability across every network.
 
 ## Troubleshooting
 
 ### The link has no key
 
-The full link must include `#k=...`. Chat clients and document editors sometimes truncate the
-part after `#`. Copy it again from the source computer.
+The full link must include `#k=...`. Chat clients and document editors sometimes truncate the part after `#`.
 
 ### The viewer cannot connect to the relay
 
-Check that the host and viewer use the same relay. For a self-hosted viewer, also check
-`window.TTYBEAM_RELAY` in `site/public/config.js`.
+Check that the host and viewer use the same relay. For a self-hosted viewer, also check `window.TTYBEAM_RELAY` in `site/public/config.js`.
 
-### The page opens but no terminals appear
+### No terminals appear
 
-The host process may have exited, the TTL may have expired, or the Wave workspace may have no
-other terminal panes to attach.
+The host may have exited, the TTL may have expired, or a Wave workspace may have no other terminal panes to attach.
 
 ### Typing does nothing
 
-The link came from a `--read-only` share. End it and start a new share without that flag.
+The link came from a `--read-only` share. End it and start another share without that flag.
 
-### Wave cannot find the JWT
+### `attach` cannot find Wave
 
-Run the command inside a Wave terminal pane. `WAVETERM_JWT` is injected by Wave and is not
-present in a normal system terminal.
-
-### The Wave bridge stopped after an update
-
-The bridge depends on Wave's internal RPC and is tested against Wave 0.14.5. If the source
-side reports an RPC error after a Wave update, use standalone mode or update TTYBeam.
+Run `ttybeam attach` inside a Wave terminal pane. Wave injects `WAVETERM_JWT`, which the bridge uses to reach its local socket. A normal terminal does not set that variable.
 
 ## Continue reading
 
-- [Wave integration](wave.md)
+- [Existing terminals: Wave](wave.md)
 - [Security](security.md)
 - [Self-hosting](self-hosting.md)
 - [FAQ](faq.md)

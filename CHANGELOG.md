@@ -5,6 +5,34 @@ English | [Chinese](CHANGELOG.zh-CN.md)
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-09
+
+### Added
+
+- TTYBeam is now terminal-first. `ttybeam`, `ttybeam --shell bash|zsh|fish`, and
+  `ttybeam share -- <command>` create a general remote terminal workspace.
+- `--shell` selects the shell for the first terminal and for terminals created later from
+  the browser.
+- `ttybeam attach` is the generic entry point for terminal applications that expose an
+  existing-pane API. Wave Terminal 0.14.5 is the first adapter.
+- Homebrew release bottles for Apple Silicon and Intel macOS, so installation pours a
+  prebuilt binary instead of requiring a local compile.
+
+### Changed
+
+- The primary product flow is now Bash, Zsh, Fish, or any command. Wave is an optional
+  adapter for existing panes, not the main product.
+- `ttybeam wave share` remains a compatibility alias for `ttybeam attach`. The two-Wave
+  workflow remains available through `ttybeam wave join`.
+- The website, README, quickstart, FAQ, security guide, and self-hosting guide now document
+  the general terminal workspace first.
+
+### Fixed
+
+- Terminals created from the browser now keep the shell selected with `--shell` instead of
+  falling back to `$SHELL`.
+- Homebrew no longer falls into a source-build check when a matching bottle is available.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added
@@ -94,5 +122,6 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - The host uses a bounded asynchronous send queue and ends the session on relay upstream
   congestion instead of blocking the local PTY.
 
+[0.3.0]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.0
 [0.2.0]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.2.0
 [0.1.0]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.1.0

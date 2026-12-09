@@ -6,17 +6,17 @@
     <meta name="theme-color" content="#0b0c0b" />
     <meta
       name="description"
-      content="TTYBeam opens the same terminal workspace in a browser or a second Wave window. Switch sessions, type commands, and create terminals on the live shells that stay on your machine."
+      content="Share live Bash, Zsh, Fish, or any terminal workspace through a browser. The shells stay on your machine and the viewer never receives your desktop."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="{{SITE_URL}}/" />
     <meta property="og:site_name" content="TTYBeam" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:locale:alternate" content="zh_CN" />
-    <meta property="og:title" content="TTYBeam — Control your terminal, not your desktop" />
+    <meta property="og:title" content="TTYBeam — Share any terminal, use it anywhere" />
     <meta
       property="og:description"
-      content="Use the same live terminal workspace from a browser or a second Wave window. Works standalone and with existing Wave Terminal panels."
+      content="Share any terminal through an encrypted browser workspace. Bash, Zsh, Fish, and existing Wave panes are supported."
     />
     <meta property="og:image" content="{{SITE_URL}}/brand/og.png" />
     <meta property="og:image:width" content="1200" />
@@ -26,10 +26,10 @@
       content="TTYBeam workspace with several terminal sessions and an end-to-end encrypted connection."
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="TTYBeam — Control your terminal, not your desktop" />
+    <meta name="twitter:title" content="TTYBeam — Share any terminal, use it anywhere" />
     <meta
       name="twitter:description"
-      content="One encrypted link to the same live terminal workspace. Built for browsers and Wave Terminal."
+      content="One encrypted link to a live terminal workspace. Bash, Zsh, Fish, any command, and existing Wave panes."
     />
     <meta name="twitter:image" content="{{SITE_URL}}/brand/og.png" />
     <meta
@@ -40,7 +40,7 @@
     <link rel="alternate" hreflang="zh-CN" href="{{SITE_URL}}/zh/" />
     <link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/" />
     <link rel="canonical" href="{{SITE_URL}}/" />
-    <title>TTYBeam — Control your terminal, not your desktop</title>
+    <title>TTYBeam — Share any terminal, use it anywhere</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="stylesheet" href="/src/home.css" />
@@ -117,7 +117,7 @@
 
         <nav class="primary-nav" id="primaryNav" aria-label="Main navigation">
           <a href="#product">Product</a>
-          <a href="#wave">Wave mode</a>
+          <a href="#existing">Existing terminals</a>
           <a href="#security">Security</a>
           <a href="{{DOCS_QUICKSTART}}" target="_blank" rel="noreferrer">Docs</a>
           <a
@@ -144,13 +144,13 @@
           <div class="hero-copy">
             <p class="eyebrow"><span class="status-dot"></span> Open source terminal workspace</p>
             <h1 id="heroTitle">
-              <span class="hero-line">Control your terminal.</span>
-              <span class="hero-line hero-line-accent">Not your desktop.</span>
+              <span class="hero-line">Share any terminal.</span>
+              <span class="hero-line hero-line-accent">Use it anywhere.</span>
             </h1>
             <p class="hero-lede">
-              TTYBeam opens the same terminal workspace in a browser or a second Wave window.
-              Switch sessions, type commands, and start new shells from another computer or
-              phone. The live shells stay on the source machine; your desktop never leaves it.
+              TTYBeam keeps Bash, Zsh, Fish, or any command running on your machine and puts the
+              workspace in a browser. Switch terminals, type, and start more shells from another
+              computer or phone. The viewer gets terminal input and output, never your desktop.
             </p>
             <div class="hero-actions">
               <a class="button button-primary" href="#install">
@@ -170,12 +170,12 @@
             <div class="hero-command">
               <span class="hero-command-label">Start here</span>
               <code id="heroCommand">{{SHARE}}</code>
-              <button class="copy-button" type="button" data-copy="#heroCommand" aria-label="Copy ttybeam share">
+              <button class="copy-button" type="button" data-copy="#heroCommand" aria-label="Copy ttybeam">
                 <svg class="icon icon-copy"><use href="#icon-copy" /></svg>
                 <svg class="icon icon-check"><use href="#icon-check" /></svg>
               </button>
             </div>
-            <p class="hero-note">Writable by default · AES-256-GCM · macOS, Linux, WSL</p>
+            <p class="hero-note">Writable by default · AES-256-GCM · Bash, Zsh, Fish</p>
           </div>
 
           <figure class="workspace-preview" aria-labelledby="previewCaption">
@@ -185,14 +185,14 @@
             </div>
             <div class="preview-frame">
               <div class="preview-tabs" aria-hidden="true">
-                <span class="preview-tab is-active">api <b>WAVE</b></span>
-                <span class="preview-tab">worker <b>WAVE</b></span>
-                <span class="preview-tab">shell</span>
+                <span class="preview-tab is-active">zsh</span>
+                <span class="preview-tab">api</span>
+                <span class="preview-tab">worker</span>
                 <span class="preview-new">+ terminal</span>
               </div>
               <div class="preview-terminal" aria-hidden="true">
-                <p><span class="prompt">❯</span> ttybeam wave share</p>
-                <p class="good">● 2 Wave terminals connected</p>
+                <p><span class="prompt">❯</span> ttybeam --shell zsh</p>
+                <p class="good">● zsh workspace ready</p>
                 <p class="muted">https://ttybeam.pages.dev/t/9mQ4x…</p>
                 <p class="muted">writable · expires in 30m</p>
                 <p class="spacer"><span class="prompt">❯</span> bun test</p>
@@ -203,13 +203,13 @@
                 <p class="cursor-line"><span class="cursor"></span></p>
               </div>
               <div class="preview-status" aria-hidden="true">
-                <span>WAVE BRIDGE · LOCAL RPC</span>
-                <span>2 PANES · 120 × 32</span>
+                <span>LOCAL PTY · AES-256-GCM</span>
+                <span>3 TERMINALS · 120 × 32</span>
               </div>
             </div>
             <figcaption id="previewCaption">
-              A browser workspace with several terminal sessions. Wave panels keep their local
-              runtime; TTYBeam carries only terminal input and output.
+              A browser workspace with several live shells. The processes stay on the host;
+              TTYBeam carries only terminal input and output.
             </figcaption>
           </figure>
         </div>
@@ -227,12 +227,11 @@
           <div class="section-head">
             <div>
               <p class="eyebrow">Start from where you work</p>
-              <h2 id="productTitle">A normal shell or the Wave workspace you already have.</h2>
+              <h2 id="productTitle">Start a shell, or bring the panes you already have.</h2>
             </div>
             <p>
-              Both modes produce the same browser workspace: terminal tabs, encrypted input,
-              multiple viewers, and live output. Pick the one that matches where the work is
-              running.
+              The main path is a normal terminal workspace. Bash, Zsh, Fish, and ordinary CLI
+              programs all work. Terminal apps with a local pane API can also be attached.
             </p>
           </div>
 
@@ -240,30 +239,33 @@
             <article class="start-card">
               <div class="start-card-head">
                 <span class="card-icon"><svg class="icon"><use href="#icon-cells" /></svg></span>
-                <span class="start-kicker">Standalone</span>
+                <span class="start-kicker">Any shell</span>
               </div>
-              <h3>Start a terminal workspace.</h3>
+              <h3>Keep the shell you already like.</h3>
               <p>
-                Run it from any shell. TTYBeam creates the first terminal, prints a link, and
-                keeps the terminal processes on this machine. Remote viewers can open more
-                sessions and type into them.
+                TTYBeam creates the first PTY, prints a link, and keeps the process on this
+                machine. The browser can start more terminals with the same shell.
               </p>
-              <pre><code>ttybeam share</code></pre>
-              <p class="fine-print">Add <code>--read-only</code> for a watch-only share.</p>
+              <pre><code>ttybeam --shell zsh
+ttybeam share -- fish</code></pre>
+              <p class="fine-print">
+                Use <code>--shell bash</code> for Bash and <code>--shell fish</code> for Fish.
+                Add <code>--read-only</code> for a watch-only share.
+              </p>
             </article>
 
-            <article class="start-card wave-card" id="wave">
+            <article class="start-card wave-card" id="existing">
               <div class="start-card-head">
                 <span class="card-icon"><svg class="icon"><use href="#icon-wave" /></svg></span>
-                <span class="start-kicker">Wave Terminal</span>
+                <span class="start-kicker">Existing terminals</span>
               </div>
-              <h3>Bring the Wave panels you already have.</h3>
+              <h3>Attach panes from a supported terminal app.</h3>
               <p>
-                Run the command inside a Wave terminal panel. TTYBeam attaches to the other
-                terminal panes in that workspace. The browser can switch between them, type,
-                and create real Wave terminals.
+                The current adapter works with Wave Terminal 0.14.5. Run it inside a Wave pane
+                to attach the other terminals in that workspace. The browser can switch, type,
+                and create real Wave panes.
               </p>
-              <pre><code>ttybeam wave share</code></pre>
+              <pre><code>ttybeam attach</code></pre>
               <div class="join-command">
                 <span>Open the same live terminals in another Wave window</span>
                 <pre><code>ttybeam wave join &lt;url&gt; --split right</code></pre>
@@ -275,8 +277,9 @@
             </article>
           </div>
           <p class="compatibility-note">
-            The Wave bridge targets the local RPC shipped with Wave 0.14.5. It is not a stable
-            public plugin API.
+            Existing-terminal attachment needs a local API from the host app. A shell that does
+            not expose one cannot be attached; start it through <code>ttybeam</code> instead.
+            The Wave bridge is version-specific and is not a stable public plugin API.
           </p>
         </div>
       </section>
@@ -300,7 +303,7 @@
               <h3>Switch sessions without reconnecting.</h3>
               <p>
                 Up to 24 terminal sessions live in one workspace. Viewer tabs mirror the host
-                order, including panels from different Wave tabs.
+                order, so shells, commands, and attached panes stay together.
               </p>
             </article>
             <article class="feature-card">
@@ -308,15 +311,16 @@
               <h3>Type, run commands, create shells.</h3>
               <p>
                 Shares are writable by default. A new terminal requested in the browser starts a
-                real shell on the host or a real terminal pane in Wave.
+                real shell on the host, using the shell selected with <code>--shell</code> when
+                one was set.
               </p>
             </article>
             <article class="feature-card">
               <span class="feature-icon"><svg class="icon"><use href="#icon-wave" /></svg></span>
-              <h3>Use Wave without exporting it.</h3>
+              <h3>Keep each terminal where it runs.</h3>
               <p>
-                TTYBeam carries terminal bytes through Wave's local RPC. Your Wave window,
-                layout, blocks, and local controls stay where they are.
+                TTYBeam carries terminal bytes, not the host environment. Supported terminal
+                apps keep their own layout and local controls.
               </p>
             </article>
             <article class="feature-card">
@@ -336,7 +340,7 @@
           <div class="section-head">
             <div>
               <p class="eyebrow">Connection path</p>
-              <h2 id="howTitle">Three steps, one encrypted hop.</h2>
+              <h2 id="howTitle">How the data gets to your browser.</h2>
             </div>
             <p>
               The host keeps the processes. The browser keeps the keys. The relay moves encrypted
@@ -352,7 +356,7 @@
                 TTYBeam creates a room, derives separate input and output keys, and prints a link.
                 The keys never leave the host and browser.
               </p>
-              <pre><code>ttybeam wave share</code></pre>
+              <pre><code>ttybeam --shell zsh</code></pre>
             </article>
             <article class="step">
               <span class="step-marker">2</span>
@@ -377,7 +381,7 @@
           <div class="flow" aria-label="Encrypted terminal data path">
             <div class="flow-node">
               <strong>Source machine</strong>
-              <span>shell / Wave terminal pane</span>
+              <span>shell / supported terminal pane</span>
             </div>
             <div class="flow-arrow"><span>AES-256-GCM</span></div>
             <div class="flow-node relay-node">
@@ -426,11 +430,11 @@
               <div class="security-item">
                 <span>02</span>
                 <div>
-                  <h3>Wave authentication stays local.</h3>
+                  <h3>Host-app credentials stay local.</h3>
                   <p>
-                    The bridge uses <code>WAVETERM_JWT</code> inside the source Wave process and
-                    never sends it to the relay or viewer. A writable viewer can still read it
-                    from a Wave shell's environment, so treat that share as local control.
+                    When TTYBeam attaches existing panes, the terminal app's local credentials
+                    stay on the source machine. The Wave adapter uses <code>WAVETERM_JWT</code>
+                    only for the local socket; it is never sent to the relay or viewer.
                   </p>
                 </div>
               </div>
@@ -547,25 +551,25 @@
                 </button>
               </div>
               <div class="command-row">
-                <span>Standalone</span>
+                <span>Start</span>
                 <code id="shareCommand">{{SHARE}}</code>
-                <button class="copy-button" type="button" data-copy="#shareCommand" aria-label="Copy standalone share command">
+                <button class="copy-button" type="button" data-copy="#shareCommand" aria-label="Copy start command">
                   <svg class="icon icon-copy"><use href="#icon-copy" /></svg>
                   <svg class="icon icon-check"><use href="#icon-check" /></svg>
                 </button>
               </div>
               <div class="command-row">
-                <span>Wave host</span>
-                <code id="waveShareCommand">{{WAVE_SHARE}}</code>
-                <button class="copy-button" type="button" data-copy="#waveShareCommand" aria-label="Copy Wave share command">
+                <span>Zsh</span>
+                <code id="zshCommand">{{ZSH}}</code>
+                <button class="copy-button" type="button" data-copy="#zshCommand" aria-label="Copy Zsh command">
                   <svg class="icon icon-copy"><use href="#icon-copy" /></svg>
                   <svg class="icon icon-check"><use href="#icon-check" /></svg>
                 </button>
               </div>
               <div class="command-row">
-                <span>Wave guest</span>
-                <code id="waveJoinCommand">{{WAVE_JOIN}}</code>
-                <button class="copy-button" type="button" data-copy="#waveJoinCommand" aria-label="Copy Wave join command">
+                <span>Existing panes</span>
+                <code id="attachCommand">{{ATTACH}}</code>
+                <button class="copy-button" type="button" data-copy="#attachCommand" aria-label="Copy attach command">
                   <svg class="icon icon-copy"><use href="#icon-copy" /></svg>
                   <svg class="icon icon-check"><use href="#icon-check" /></svg>
                 </button>
@@ -580,7 +584,7 @@
           <div class="faq-heading">
             <p class="eyebrow">FAQ</p>
             <h2 id="faqTitle">Before you send a link.</h2>
-            <p>Permission, platform, and Wave-specific behavior.</p>
+            <p>Permissions, supported shells, and existing-terminal limits.</p>
             <a class="text-link" href="{{DOCS_FAQ}}" target="_blank" rel="noreferrer">
               Full FAQ
               <svg class="icon"><use href="#icon-arrow" /></svg>
@@ -607,13 +611,13 @@
               </div>
             </details>
             <details>
-              <summary>Does Wave mode replace my terminal panels?<span class="faq-plus"></span></summary>
+              <summary>Can it attach terminals that are already open?<span class="faq-plus"></span></summary>
               <div class="faq-answer">
                 <p>
-                  No. <code>ttybeam wave share</code> connects to the terminal panes already in
-                  the current Wave workspace. The pane running the bridge is excluded. Remote
-                  viewers cannot delete existing Wave panes; terminals they create during the
-                  share belong to the share and can be closed from the browser.
+                  Some terminal apps expose a local API for their panes. The current adapter
+                  supports Wave Terminal 0.14.5: run <code>ttybeam attach</code> inside a Wave
+                  pane. Existing panes cannot be deleted from the browser; terminals created
+                  during the share can be closed remotely.
                 </p>
               </div>
             </details>
@@ -634,6 +638,16 @@
                   Output and input use separate keys derived with HKDF-SHA256, then encrypted with
                   AES-256-GCM. The relay receives ciphertext and control messages. It still sees
                   room IDs, connection timing, traffic volume, and auth metadata.
+                </p>
+              </div>
+            </details>
+            <details>
+              <summary>Which shells can I use?<span class="faq-plus"></span></summary>
+              <div class="faq-answer">
+                <p>
+                  Bash, Zsh, Fish, and any executable that works in a normal PTY. Use
+                  <code>ttybeam --shell bash</code>, <code>--shell zsh</code>, or
+                  <code>--shell fish</code>. A command after <code>--</code> works too.
                 </p>
               </div>
             </details>
@@ -678,7 +692,7 @@
           <div>
             <strong>Product</strong>
             <a href="#product">Overview</a>
-            <a href="#wave">Wave mode</a>
+            <a href="#existing">Existing terminals</a>
             <a href="#security">Security</a>
           </div>
           <div>

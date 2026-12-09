@@ -421,7 +421,8 @@ func (h *hostSession) createRemoteSession(cols, rows int) {
 	title := fmt.Sprintf(text("Terminal %d", "终端 %d"), number)
 	h.streamMu.Unlock()
 
-	terminal, err := pty.Open(defaultCommand(), os.Environ(), pty.SizeFromInts(cols, rows))
+	command := h.cfg.commandForNewSession()
+	terminal, err := pty.Open(command, os.Environ(), pty.SizeFromInts(cols, rows))
 	if err != nil {
 		h.streamMu.Lock()
 		h.creating--

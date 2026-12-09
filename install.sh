@@ -67,8 +67,8 @@ if [ -z "$version" ]; then
 fi
 version="${version#v}"
 [ -n "$version" ] \
-  || die "could not determine the latest version; set TTYBEAM_VERSION=0.2.0" \
-    "无法确定最新版本；可设置 TTYBEAM_VERSION=0.2.0"
+  || die "could not determine the latest version; set TTYBEAM_VERSION=0.3.0" \
+    "无法确定最新版本；可设置 TTYBEAM_VERSION=0.3.0"
 
 archive="${BIN}_${version}_${os}_${arch}.tar.gz"
 base="https://github.com/${REPO}/releases/download/v${version}"

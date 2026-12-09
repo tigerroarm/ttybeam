@@ -47,7 +47,7 @@ curl -fsS https://ttybeam-relay.<account-subdomain>.workers.dev/healthz
 The response should look like:
 
 ```json
-{"ok":true,"service":"ttybeam-relay","version":"0.2.0","protocol":1}
+{"ok":true,"service":"ttybeam-relay","version":"0.3.0","protocol":1}
 ```
 
 ## 3. Use a custom domain
@@ -117,14 +117,14 @@ export TTYBEAM_RELAY="wss://relay.example.com/ws"
 export TTYBEAM_VIEWER="https://viewer.example.com"
 
 ttybeam
-ttybeam wave share
+ttybeam attach
 ```
 
 Override only one run:
 
 ```sh
 ttybeam share --relay wss://relay.example.com/ws
-ttybeam wave share --relay wss://relay.example.com/ws
+ttybeam attach --relay wss://relay.example.com/ws
 ```
 
 There is no `--viewer` flag. The viewer base URL comes from `TTYBEAM_VIEWER`. The CLI and
@@ -137,7 +137,7 @@ After deployment, test:
 2. `--read-only` cannot type;
 3. a writable viewer creates a terminal;
 4. two browsers stay in sync;
-5. `ttybeam wave share` attaches existing Wave panes;
+5. `ttybeam attach` attaches existing Wave panes;
 6. `ttybeam wave join` opens the viewer in another Wave window.
 
 ## 6. Tailscale
@@ -178,7 +178,7 @@ Configure the host:
 ```sh
 TTYBEAM_RELAY=wss://relay-host.tailnet-name.ts.net/ws \
 TTYBEAM_VIEWER=https://viewer.example.com \
-ttybeam wave share
+ttybeam
 ```
 
 The device opening the viewer must be able to reach the relay. `wrangler dev` is suitable for
@@ -225,12 +225,12 @@ TTYBEAM_VIEWER=http://127.0.0.1:5173 \
 go run ./cmd/ttybeam share
 ```
 
-For Wave mode, replace the last line with:
+For the Wave adapter, replace the last line with:
 
 ```sh
 TTYBEAM_RELAY=ws://127.0.0.1:8787/ws \
 TTYBEAM_VIEWER=http://127.0.0.1:5173 \
-go run ./cmd/ttybeam wave share
+go run ./cmd/ttybeam attach
 ```
 
 Do not commit local configuration or real domains to a public repository.
@@ -245,9 +245,9 @@ Do not commit local configuration or real domains to a public repository.
 | Host CLI | `--read-only` | Blocks input and workspace changes |
 | Host CLI | `--ttl <duration>` | Default 30 minutes; maximum two hours |
 | Host CLI | `--name <name>` | Host name shown by the relay |
-| Wave share | `--workspace <id>` | Select a Wave workspace |
-| Wave share | `--exclude <id>` | Omit a Wave pane; repeatable |
-| Wave share | `--snapshot-size <bytes>` | Limit each initial Wave snapshot |
+| Attach adapter | `--workspace <id>` | Select a Wave workspace |
+| Attach adapter | `--exclude <id>` | Omit a Wave pane; repeatable |
+| Attach adapter | `--snapshot-size <bytes>` | Limit each initial Wave snapshot |
 | Viewer | `window.TTYBEAM_RELAY` | Runtime relay URL; highest priority |
 | Site build | `VITE_RELAY_URL` | Build-time fallback when the runtime value is empty |
 | Relay | `relay/wrangler.jsonc` | Worker, Durable Object, SQLite, routes, and observability |

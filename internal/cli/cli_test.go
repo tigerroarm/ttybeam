@@ -47,6 +47,27 @@ func TestParseShareWritableCommand(t *testing.T) {
 	}
 }
 
+func TestParseShellAppliesToNewTerminals(t *testing.T) {
+	for _, shell := range []string{"bash", "zsh", "fish"} {
+		parsed, err := parseArgs([]string{"--shell", shell}, func(string) string { return "" }, "host")
+		if err != nil {
+			t.Fatalf("parseArgs --shell %s: %v", shell, err)
+		}
+		if len(parsed.cfg.Command) != 1 || parsed.cfg.Command[0] != shell {
+			t.Fatalf("command for --shell %s = %v", shell, parsed.cfg.Command)
+		}
+		if len(parsed.cfg.NewSessionCommand) != 1 || parsed.cfg.NewSessionCommand[0] != shell {
+			t.Fatalf("new session command for --shell %s = %v", shell, parsed.cfg.NewSessionCommand)
+		}
+	}
+}
+
+func TestParseShellRejectsCommand(t *testing.T) {
+	if _, err := parseArgs([]string{"--shell", "zsh", "--", "bash", "-l"}, func(string) string { return "" }, "host"); err == nil {
+		t.Fatal("expected --shell with a command to fail")
+	}
+}
+
 func TestParseTTLSeconds(t *testing.T) {
 	parsed, err := parseArgs([]string{"--ttl", "90"}, func(string) string { return "" }, "host")
 	if err != nil {
@@ -127,6 +148,26 @@ func TestParseWaveShare(t *testing.T) {
 	}
 }
 
+func TestParseAttach(t *testing.T) {
+	parsed, err := parseArgs([]string{
+		"attach",
+		"--workspace", "workspace-1",
+		"--read-only",
+	}, func(string) string { return "" }, "host")
+	if err != nil {
+		t.Fatalf("parseArgs: %v", err)
+	}
+	if parsed.mode != modeWaveShare {
+		t.Fatalf("mode = %v", parsed.mode)
+	}
+	if parsed.wave.WorkspaceID != "workspace-1" {
+		t.Fatalf("attach config = %+v", parsed.wave)
+	}
+	if parsed.cfg.Writable {
+		t.Fatal("--read-only must disable writable mode")
+	}
+}
+
 func TestParseWaveShareRejectsCommand(t *testing.T) {
 	if _, err := parseArgs([]string{"wave", "share", "--", "zsh"}, func(string) string { return "" }, "host"); err == nil {
 		t.Fatal("expected a Wave share command to be rejected")
@@ -157,7 +198,8 @@ func TestLanguageDefaultsToEnglish(t *testing.T) {
 		t.Fatalf("language = %q, want en", parsed.language)
 	}
 	if help := usage(parsed.language); !strings.Contains(help, "Usage:") ||
-		!strings.Contains(help, "Wave share options:") {
+		!strings.Contains(help, "ttybeam attach") ||
+		!strings.Contains(help, "--shell") {
 		t.Fatalf("English help is missing headings:\n%s", help)
 	}
 }
@@ -172,7 +214,8 @@ func TestLanguageFollowsChineseLocale(t *testing.T) {
 		t.Fatalf("language = %q, want zh", parsed.language)
 	}
 	if help := usage(parsed.language); !strings.Contains(help, "用法:") ||
-		!strings.Contains(help, "Wave share 选项:") ||
+		!strings.Contains(help, "ttybeam attach") ||
+		!strings.Contains(help, "--shell") ||
 		strings.Contains(help, "Your terminal workspace") {
 		t.Fatalf("Chinese help is missing headings:\n%s", help)
 	}

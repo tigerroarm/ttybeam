@@ -6,41 +6,41 @@
     <meta name="theme-color" content="#0a0b0a" />
     <meta
       name="description"
-      content="TTYBeam 把同一组终端放进浏览器或第二个 Wave 窗口。换台电脑或手机，照样切换会话、输入命令、新建终端。终端进程留在源电脑上，桌面画面不会传过去。"
+      content="TTYBeam 让 Bash、Zsh、Fish 或任意命令留在你的电脑上，再把可操作的终端工作区放进浏览器。换台设备继续用，不传桌面画面。"
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="{{SITE_URL}}/zh/" />
     <meta property="og:site_name" content="TTYBeam" />
     <meta property="og:locale" content="zh_CN" />
     <meta property="og:locale:alternate" content="en_US" />
-    <meta property="og:title" content="TTYBeam — 换台设备，接着用这台电脑的终端" />
+    <meta property="og:title" content="TTYBeam — 开一组终端，人在哪都能接着用" />
     <meta
       property="og:description"
-      content="在浏览器或第二个 Wave 窗口里，接着用同一组终端。支持普通 shell 和 Wave 终端面板，端到端加密。"
+      content="共享真实终端，不共享屏幕。Bash、Zsh、Fish 都能用，端到端加密。"
     />
     <meta property="og:image" content="{{SITE_URL}}/brand/og-zh.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="TTYBeam 的浏览器终端工作区，里面有两个 Wave 终端面板和一个新建终端入口。"
+      content="TTYBeam 的浏览器终端工作区，里面有 Zsh、Bash 和 Fish 终端。"
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="TTYBeam — 换台设备，接着用这台电脑的终端" />
+    <meta name="twitter:title" content="TTYBeam — 开一组终端，人在哪都能接着用" />
     <meta
       name="twitter:description"
-      content="在浏览器或第二个 Wave 窗口里，接着用同一组终端。支持普通 shell 和 Wave 终端面板，端到端加密。"
+      content="共享真实终端，不共享屏幕。Bash、Zsh、Fish 都能用，端到端加密。"
     />
     <meta name="twitter:image" content="{{SITE_URL}}/brand/og-zh.png" />
     <meta
       name="twitter:image:alt"
-      content="TTYBeam 的浏览器终端工作区，里面有两个 Wave 终端面板和一个新建终端入口。"
+      content="TTYBeam 的浏览器终端工作区，里面有 Zsh、Bash 和 Fish 终端。"
     />
     <link rel="alternate" hreflang="en" href="{{SITE_URL}}/" />
     <link rel="alternate" hreflang="zh-CN" href="{{SITE_URL}}/zh/" />
     <link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/" />
     <link rel="canonical" href="{{SITE_URL}}/zh/" />
-    <title>TTYBeam — 换台设备，接着用这台电脑的终端</title>
+    <title>TTYBeam — 开一组终端，人在哪都能接着用</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="stylesheet" href="/src/home.css" />
@@ -117,7 +117,7 @@
 
         <nav class="primary-nav" id="primaryNav" aria-label="主导航">
           <a href="#product">产品</a>
-          <a href="#wave">Wave 模式</a>
+          <a href="#existing">已有终端</a>
           <a href="#security">安全</a>
           <a href="{{DOCS_ZH_QUICKSTART}}" target="_blank" rel="noreferrer">文档</a>
           <a
@@ -148,7 +148,7 @@
               <span class="hero-line hero-line-accent">接着用这台电脑的终端。</span>
             </h1>
             <p class="hero-lede">
-              TTYBeam 把同一组终端放进浏览器，<span class="nowrap">也能放进另一个 Wave 窗口</span>。换台电脑或手机，照样切换会话、输入命令、<span class="nowrap">新建终端</span>。你操作的就是发起分享的电脑上<span class="nowrap">正在跑的那些终端</span>，桌面画面不会传过去。
+              TTYBeam 把终端留在你的电脑上，把操作入口放进浏览器。Bash、Zsh、Fish 或任何命令都能用。换台电脑或手机，也能输入、切换终端、再开一个。对面拿到的是终端的输入和输出，看不到桌面。
             </p>
             <div class="hero-actions">
               <a class="button button-primary" href="#install">
@@ -168,7 +168,7 @@
             <div class="hero-command">
               <span class="hero-command-label">先跑这个</span>
               <code id="heroCommand">{{SHARE}}</code>
-              <button class="copy-button" type="button" data-copy="#heroCommand" aria-label="复制 ttybeam share">
+              <button class="copy-button" type="button" data-copy="#heroCommand" aria-label="复制 ttybeam">
                 <svg class="icon icon-copy"><use href="#icon-copy" /></svg>
                 <svg class="icon icon-check"><use href="#icon-check" /></svg>
               </button>
@@ -183,14 +183,14 @@
             </div>
             <div class="preview-frame">
               <div class="preview-tabs" aria-hidden="true">
-                <span class="preview-tab is-active">api <b>WAVE</b></span>
-                <span class="preview-tab">worker <b>WAVE</b></span>
-                <span class="preview-tab">shell</span>
+                <span class="preview-tab is-active">zsh</span>
+                <span class="preview-tab">api</span>
+                <span class="preview-tab">worker</span>
                 <span class="preview-new">+ 终端</span>
               </div>
               <div class="preview-terminal" aria-hidden="true">
-                <p><span class="prompt">❯</span> ttybeam wave share</p>
-                <p class="good">● 已接入 2 个 Wave 终端</p>
+                <p><span class="prompt">❯</span> ttybeam --shell zsh</p>
+                <p class="good">● zsh 工作区已就绪</p>
                 <p class="muted">https://ttybeam.pages.dev/t/9mQ4x…</p>
                 <p class="muted">可操作 · 30 分钟后失效</p>
                 <p class="spacer"><span class="prompt">❯</span> bun test</p>
@@ -201,12 +201,12 @@
                 <p class="cursor-line"><span class="cursor"></span></p>
               </div>
               <div class="preview-status" aria-hidden="true">
-                <span>WAVE 桥接 · 本地 RPC</span>
-                <span>2 个面板 · 120 × 32</span>
+                <span>本地 PTY · AES-256-GCM</span>
+                <span>3 个终端 · 120 × 32</span>
               </div>
             </div>
             <figcaption id="previewCaption">
-              浏览器里的终端工作区。Wave 面板继续在本机运行，TTYBeam 只传终端的输入和输出。
+              浏览器里的终端工作区。shell 继续在本机运行，TTYBeam 只传终端的输入和输出。
             </figcaption>
           </figure>
         </div>
@@ -224,11 +224,11 @@
           <div class="section-head">
             <div>
               <p class="eyebrow">使用方式</p>
-              <h2 id="productTitle">从新终端开始，或者接入 Wave 面板。</h2>
+              <h2 id="productTitle">Bash、Zsh、Fish，开哪个都行。</h2>
             </div>
             <p>
-              两种模式打开的是同一种浏览器工作区：终端标签、远程输入、多端同步和实时输出都在。
-              你想接哪种终端，就从对应的入口开始。
+              主路径是普通的终端工作区。Bash、Zsh、Fish 和普通命令行程序都能跑。
+              如果终端软件提供本地接口，也可以把已经打开的面板接进来。
             </p>
           </div>
 
@@ -236,28 +236,32 @@
             <article class="start-card">
               <div class="start-card-head">
                 <span class="card-icon"><svg class="icon"><use href="#icon-cells" /></svg></span>
-                <span class="start-kicker">独立模式</span>
+                <span class="start-kicker">任意 shell</span>
               </div>
-              <h3>开一个新的终端工作区。</h3>
+              <h3>继续用你习惯的 shell。</h3>
               <p>
-                在任何 shell 里运行。TTYBeam 会创建第一个终端，打印链接，进程留在这台电脑上。
-                远端可以继续开终端，也可以直接输入。
+                TTYBeam 创建第一个终端，打印链接，进程留在这台电脑上。
+                浏览器可以继续开终端，新建的终端沿用你选的 shell。
               </p>
-              <pre><code>ttybeam share</code></pre>
-              <p class="fine-print">只想让对方看，加 <code>--read-only</code>。</p>
+              <pre><code>ttybeam --shell zsh
+ttybeam share -- fish</code></pre>
+              <p class="fine-print">
+                Bash 用 <code>--shell bash</code>，Fish 用 <code>--shell fish</code>。
+                只想让对方看，加 <code>--read-only</code>。
+              </p>
             </article>
 
-            <article class="start-card wave-card" id="wave">
+            <article class="start-card wave-card" id="existing">
               <div class="start-card-head">
                 <span class="card-icon"><svg class="icon"><use href="#icon-wave" /></svg></span>
-                <span class="start-kicker">Wave 终端</span>
+                <span class="start-kicker">已有终端</span>
               </div>
-              <h3>把 Wave 里开着的面板接进来。</h3>
+              <h3>接入支持本地接口的终端面板。</h3>
               <p>
-                在 Wave 的终端面板里运行。TTYBeam 会把当前工作区里的其他终端面板接进来。
-                浏览器能切换、能输入，还能新建真正的 Wave 终端。
+                目前适配 Wave Terminal 0.14.5。在 Wave 的终端面板里运行，
+                就能把当前工作区里的其他面板接进来。浏览器能切换、能输入，还能新建真正的 Wave 终端。
               </p>
-              <pre><code>ttybeam wave share</code></pre>
+              <pre><code>ttybeam attach</code></pre>
               <div class="join-command">
                 <span>在另一个 Wave 窗口里打开同一组终端</span>
                 <pre><code>ttybeam wave join &lt;url&gt; --split right</code></pre>
@@ -268,7 +272,8 @@
             </article>
           </div>
           <p class="compatibility-note">
-            Wave 桥接使用 Wave 0.14.5 的内部 RPC，已在 0.14.5 上实测。它是版本相关的桥接，
+            接入已有终端需要终端软件提供本地接口。没有这种接口的 shell 接不进来，
+            请用 <code>ttybeam</code> 重新开一个。Wave 桥接使用 0.14.5 的内部 RPC，
             不是官方稳定插件 API，Wave 升级后可能失效。
           </p>
         </div>
@@ -293,23 +298,23 @@
               <h3>切换终端不用重新连接。</h3>
               <p>
                 一个工作区最多 24 个终端会话。查看端标签跟源端顺序一致，
-                不同 Wave 标签页里的面板也会列出来。
+                shell、命令和接入的面板会放在同一个工作区里。
               </p>
             </article>
             <article class="feature-card">
               <span class="feature-icon"><svg class="icon"><use href="#icon-terminal" /></svg></span>
               <h3>远端可以输入命令，也可以新建终端。</h3>
               <p>
-                分享默认能操作。浏览器里新建的终端，在独立模式下是真 shell，
-                在 Wave 下是真终端面板。
+                分享默认能操作。浏览器里新建的终端会启动主机上的真实 shell；
+                用 <code>--shell</code> 指定过时，新终端继续用同一个 shell。
               </p>
             </article>
             <article class="feature-card">
               <span class="feature-icon"><svg class="icon"><use href="#icon-wave" /></svg></span>
-              <h3>Wave 里的面板不用搬走。</h3>
+              <h3>终端继续留在原来的地方。</h3>
               <p>
-                TTYBeam 通过 Wave 的本地 RPC 传终端字节。窗口、布局和本地操作
-                都留在原处。
+                TTYBeam 只传终端字节，不搬走终端软件的环境。支持接入的终端软件
+                继续管理自己的窗口和布局。
               </p>
             </article>
             <article class="feature-card">
@@ -343,7 +348,7 @@
               <p>
                 TTYBeam 创建房间，派生输入和输出两把密钥，打印链接。密钥不经过中转服务器。
               </p>
-              <pre><code>ttybeam wave share</code></pre>
+              <pre><code>ttybeam --shell zsh</code></pre>
             </article>
             <article class="step">
               <span class="step-marker">2</span>
@@ -367,7 +372,7 @@
           <div class="flow" aria-label="加密终端数据路径">
             <div class="flow-node">
               <strong>源设备</strong>
-              <span>shell 或 Wave 终端面板</span>
+              <span>shell 或支持接入的终端面板</span>
             </div>
             <div class="flow-arrow"><span>AES-256-GCM</span></div>
             <div class="flow-node relay-node">
@@ -415,11 +420,10 @@
               <div class="security-item">
                 <span>02</span>
                 <div>
-                  <h3>Wave 凭据只在本机使用。</h3>
+                  <h3>终端软件的凭据只在本机使用。</h3>
                   <p>
-                    桥接只在源 Wave 进程里使用 <code>WAVETERM_JWT</code>，
-                    不会把它发给中转服务器或查看端。对方可以在 Wave shell 里读取环境变量，
-                    权限和本地操作相同。
+                    接入已有面板时，终端软件的本地凭据留在源设备上。Wave 适配器只在
+                    本机 socket 里使用 <code>WAVETERM_JWT</code>，不会把它发给中转服务器或查看端。
                   </p>
                 </div>
               </div>
@@ -536,25 +540,25 @@
                 </button>
               </div>
               <div class="command-row">
-                <span>独立模式</span>
+                <span>开始</span>
                 <code id="shareCommand">{{SHARE}}</code>
-                <button class="copy-button" type="button" data-copy="#shareCommand" aria-label="复制独立模式命令">
+                <button class="copy-button" type="button" data-copy="#shareCommand" aria-label="复制开始命令">
                   <svg class="icon icon-copy"><use href="#icon-copy" /></svg>
                   <svg class="icon icon-check"><use href="#icon-check" /></svg>
                 </button>
               </div>
               <div class="command-row">
-                <span>Wave 发起</span>
-                <code id="waveShareCommand">{{WAVE_SHARE}}</code>
-                <button class="copy-button" type="button" data-copy="#waveShareCommand" aria-label="复制 Wave 发起命令">
+                <span>Zsh</span>
+                <code id="zshCommand">{{ZSH}}</code>
+                <button class="copy-button" type="button" data-copy="#zshCommand" aria-label="复制 Zsh 命令">
                   <svg class="icon icon-copy"><use href="#icon-copy" /></svg>
                   <svg class="icon icon-check"><use href="#icon-check" /></svg>
                 </button>
               </div>
               <div class="command-row">
-                <span>Wave 加入</span>
-                <code id="waveJoinCommand">{{WAVE_JOIN}}</code>
-                <button class="copy-button" type="button" data-copy="#waveJoinCommand" aria-label="复制 Wave 加入命令">
+                <span>已有面板</span>
+                <code id="attachCommand">{{ATTACH}}</code>
+                <button class="copy-button" type="button" data-copy="#attachCommand" aria-label="复制接入命令">
                   <svg class="icon icon-copy"><use href="#icon-copy" /></svg>
                   <svg class="icon icon-check"><use href="#icon-check" /></svg>
                 </button>
@@ -569,7 +573,7 @@
           <div class="faq-heading">
             <p class="eyebrow">常见问题</p>
             <h2 id="faqTitle">发链接之前。</h2>
-            <p>权限、平台和 Wave 的具体行为。</p>
+            <p>权限、支持的 shell 和已有终端的限制。</p>
             <a class="text-link" href="{{DOCS_ZH_FAQ}}" target="_blank" rel="noreferrer">
               完整 FAQ
               <svg class="icon"><use href="#icon-arrow" /></svg>
@@ -595,12 +599,12 @@
               </div>
             </details>
             <details>
-              <summary>Wave 模式会替换我的终端面板吗？<span class="faq-plus"></span></summary>
+              <summary>已经开着的终端能接进来吗？<span class="faq-plus"></span></summary>
               <div class="faq-answer">
                 <p>
-                  不会。<code>ttybeam wave share</code> 连接当前 Wave 工作区里已经开着的
-                  终端面板。运行桥接命令的那个面板会被排除。远端删不掉原有 Wave 面板；
-                  分享期间新建的终端属于这个分享，可以从浏览器关掉。
+                  有些终端软件会给已经打开的面板提供本地接口。目前适配 Wave Terminal 0.14.5：
+                  在 Wave 面板里运行 <code>ttybeam attach</code>。浏览器删不掉原有面板；
+                  分享期间新建的终端可以从远端关掉。
                 </p>
               </div>
             </details>
@@ -621,6 +625,16 @@
                 <p>
                   输出和输入用 HKDF-SHA256 派生两把密钥，再用 AES-256-GCM 加密。
                   中转服务器收到的是密文和控制消息，仍能看到房间 ID、连接时间、流量和认证信息。
+                </p>
+              </div>
+            </details>
+            <details>
+              <summary>能用哪些 shell？<span class="faq-plus"></span></summary>
+              <div class="faq-answer">
+                <p>
+                  Bash、Zsh、Fish，以及任何能在普通 PTY 里运行的程序都行。
+                  用 <code>ttybeam --shell bash</code>、<code>--shell zsh</code> 或
+                  <code>--shell fish</code>。写在 <code>--</code> 后面的命令也可以。
                 </p>
               </div>
             </details>
@@ -663,7 +677,7 @@
           <div>
             <strong>产品</strong>
             <a href="#product">产品概览</a>
-            <a href="#wave">Wave 模式</a>
+            <a href="#existing">已有终端</a>
             <a href="#security">安全</a>
           </div>
           <div>

@@ -19,7 +19,7 @@ relay 只管理房间、presence 和消息转发，不解析会话 ID、终端�
 健康检查示例：
 
 ```json
-{"ok":true,"service":"ttybeam-relay","version":"0.2.0","protocol":1}
+{"ok":true,"service":"ttybeam-relay","version":"0.3.0","protocol":1}
 ```
 
 当前公共入口（免费体验，无 SLA）：

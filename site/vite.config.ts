@@ -50,6 +50,8 @@ const contentTokens: Record<string, string> = {
   "{{BREW_INSTALL}}": siteConfig.commands.brewInstall,
   "{{CURL_INSTALL}}": siteConfig.commands.curlInstall,
   "{{SHARE}}": siteConfig.commands.share,
+  "{{ZSH}}": siteConfig.commands.zsh,
+  "{{ATTACH}}": siteConfig.commands.attach,
   "{{WAVE_SHARE}}": siteConfig.commands.waveShare,
   "{{WAVE_JOIN}}": siteConfig.commands.waveJoin,
 };

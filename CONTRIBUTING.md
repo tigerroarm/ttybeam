@@ -74,12 +74,12 @@ increment the protocol version and include a migration note.
 A semantic-version tag starts a release:
 
 ```bash
-./release/check-version.sh 0.2.0
+./release/check-version.sh 0.3.0
 git add .
-git commit -m "release: v0.2.0"
+git commit -m "release: v0.3.0"
 git push origin main
-git tag -a v0.2.0 -m "TTYBeam v0.2.0"
-git push origin v0.2.0
+git tag -a v0.3.0 -m "TTYBeam v0.3.0"
+git push origin v0.3.0
 ```
 
 `check-version.sh` verifies the CLI, site, relay, and changelog versions. The release

@@ -41,7 +41,7 @@ curl -fsS https://ttybeam-relay.<account-subdomain>.workers.dev/healthz
 返回内容应类似：
 
 ```json
-{"ok":true,"service":"ttybeam-relay","version":"0.2.0","protocol":1}
+{"ok":true,"service":"ttybeam-relay","version":"0.3.0","protocol":1}
 ```
 
 ## 3. 使用自定义域名
@@ -107,14 +107,14 @@ export TTYBEAM_RELAY="wss://relay.example.com/ws"
 export TTYBEAM_VIEWER="https://viewer.example.com"
 
 ttybeam
-ttybeam wave share
+ttybeam attach
 ```
 
 只临时覆盖：
 
 ```sh
 ttybeam share --relay wss://relay.example.com/ws
-ttybeam wave share --relay wss://relay.example.com/ws
+ttybeam attach --relay wss://relay.example.com/ws
 ```
 
 目前没有 `--viewer` 参数，浏览器站点基址使用 `TTYBEAM_VIEWER`。命令行工具和浏览器站点必须指向同一个中继；任意一端仍用公共地址，都会导致房间找不到或连接失败。
@@ -125,7 +125,7 @@ ttybeam wave share --relay wss://relay.example.com/ws
 2. `--read-only` 只能观看；
 3. 浏览器新建终端；
 4. 两个浏览器同时输入；
-5. Wave 模式下 `ttybeam wave share` 能接入现有面板；
+5. `ttybeam attach` 能接入现有 Wave 面板；
 6. `ttybeam wave join` 能在另一个 Wave 里打开 Web 面板。
 
 ## 6. Tailscale
@@ -164,7 +164,7 @@ window.TTYBEAM_RELAY = "wss://relay-host.tailnet-name.ts.net/ws";
 ```sh
 TTYBEAM_RELAY=wss://relay-host.tailnet-name.ts.net/ws \
 TTYBEAM_VIEWER=https://viewer.example.com \
-ttybeam wave share
+ttybeam
 ```
 
 打开页面的设备必须能访问这个中继。`wrangler dev` 适合内部测试；生产环境要自己维护进程、TLS、监控和 Tailscale 访问策略。
@@ -209,12 +209,12 @@ TTYBEAM_VIEWER=http://127.0.0.1:5173 \
 go run ./cmd/ttybeam share
 ```
 
-Wave 模式把最后一行换成：
+接入 Wave 已有面板时，把最后一行换成：
 
 ```sh
 TTYBEAM_RELAY=ws://127.0.0.1:8787/ws \
 TTYBEAM_VIEWER=http://127.0.0.1:5173 \
-go run ./cmd/ttybeam wave share
+go run ./cmd/ttybeam attach
 ```
 
 本地配置和真实域名不要提交到公开仓库。
@@ -229,9 +229,9 @@ go run ./cmd/ttybeam wave share
 | 主机命令行 | `--read-only` | 只允许观看 |
 | 主机命令行 | `--ttl <时长>` | 默认 30 分钟，最大 2 小时 |
 | 主机命令行 | `--name <名称>` | 中继里显示的主机名称 |
-| Wave 分享 | `--workspace <id>` | 指定 Wave 工作区 |
-| Wave 分享 | `--exclude <id>` | 排除某个 Wave 面板，可重复 |
-| Wave 分享 | `--snapshot-size <bytes>` | 限制每个 Wave 面板的初始快照 |
+| 接入适配器 | `--workspace <id>` | 指定 Wave 工作区 |
+| 接入适配器 | `--exclude <id>` | 排除某个 Wave 面板，可重复 |
+| 接入适配器 | `--snapshot-size <bytes>` | 限制每个 Wave 面板的初始快照 |
 | 浏览器站点 | `window.TTYBEAM_RELAY` | 页面连接的中继，优先级最高 |
 | 站点构建 | `VITE_RELAY_URL` | 页面值留空时的构建期后备地址 |
 | 中继 | `relay/wrangler.jsonc` | Worker、Durable Object、SQLite、路由和可观测性 |

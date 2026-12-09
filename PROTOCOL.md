@@ -7,7 +7,7 @@ and a workspace can contain multiple terminal sessions. The relay owns rooms, co
 identity, and message forwarding. Terminal content is end-to-end encrypted between the host
 and viewers. The relay parses frame types and routing headers only; it never receives session
 IDs, ANSI, PTY data, or command plaintext. This document describes the v1 wire contract for
-v0.2.0.
+v0.3.0.
 
 ## 1. Workspace material
 
@@ -246,7 +246,7 @@ The relay does not know whether a viewer is read-only or writable. The host enfo
   sessions and can switch browser tabs, but cannot type, create, or close sessions.
 - A writable viewer can send input to any `sid`, create sessions, and close sessions with
   `closable=true`; tab switching remains local viewer state.
-- One workspace allows at most 24 terminal sessions and 8 viewers. The initial standalone
+- One workspace allows at most 24 terminal sessions and 8 viewers. The initial TTYBeam
   terminal and existing Wave panes cannot be closed independently by a remote viewer; ending
   the share ends the whole workspace.
 - A writable link hands over the host user's permissions in every shared session. The UI must
@@ -297,10 +297,10 @@ it to viewers.
   guarantee immediate memory clearing.
 - Shares are writable by default. `--read-only` omits the input key and allows viewing only.
 - Viewer OSC 52 clipboard writes are blocked.
-- Standalone mode replays only output produced after the workspace created its PTY; the ring
-  buffer for each session starts when that PTY is created. Wave mode reads the current
-  terminal snapshot when attaching an existing pane, up to 512 KiB by default, so the
-  snapshot can contain content printed before the share began.
+- A TTYBeam-created terminal replays only output produced after the workspace created its
+  PTY; the ring buffer for each session starts when that PTY is created. The attach adapter
+  reads the current terminal snapshot when attaching an existing pane, up to 512 KiB by
+  default, so the snapshot can contain content printed before the share began.
 - The host ends the whole workspace on local `Ctrl-]`, exit of the initial terminal, or TTL
   expiry. `Ctrl-C` is forwarded normally to the current PTY.
 - The global output sequence prevents a viewer connection from replaying an already accepted
@@ -308,9 +308,10 @@ it to viewers.
   `viewer_id`, so a malicious relay cannot inject an older broadcast frame first. Browser
   reconnect retains its accepted high-water mark. The relay still cannot forge or replay an
   accepted sequence, or redirect a directed frame to another viewer.
-- TTYBeam standalone mode creates its own PTYs. Wave mode uses local RPC to attach existing
+- TTYBeam creates its own PTYs and shells. The Wave adapter uses local RPC to attach existing
   terminal panes in the current Wave workspace and can create real Wave terminals on browser
-  request. Neither mode attaches to an existing terminal inside tmux, SSH, or another app.
+  request. TTYBeam cannot attach to an existing terminal inside tmux, SSH, or another app
+  without a local terminal API.
 - The relay can still deny service, drop, delay, or reorder messages across WebSockets, and
   can forge control messages. The protocol fails closed on identity or AAD mismatch, but it
   cannot guarantee availability.
@@ -326,7 +327,8 @@ it to viewers.
 - Permission split: read-only and writable workspaces keep input and session control out of
   a watch-only capability.
 
-TTYBeam does not replace SSH, tmux, or remote desktop. Standalone mode starts a new terminal
-set. Wave mode attaches existing terminal panes from the current Wave workspace to a browser
-and allows the browser to create real Wave terminals. It solves the case where you need to
-continue using the same terminal set on another device without sharing the whole desktop.
+TTYBeam does not replace SSH, tmux, or remote desktop. Its main path starts a new terminal
+workspace. The Wave adapter can also attach existing terminal panes from the current Wave
+workspace to a browser and allows the browser to create real Wave terminals. It solves the
+case where you need to continue using the same terminal set on another device without sharing
+the whole desktop.

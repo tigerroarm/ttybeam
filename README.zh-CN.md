@@ -2,19 +2,17 @@
 
 [English](README.md) | 简体中文
 
-**在任何设备上，接着用这组终端。**
+**开一组终端，人在哪都能接着用。**
 
-TTYBeam 把同一组终端面板放进浏览器，也能放进另一个 Wave 窗口。默认能输入，能切换面板、跑命令，也能新建终端。这次分享创建的终端可以从浏览器关掉。终端进程留在发起分享的电脑上，桌面画面不会传过去。
+TTYBeam 让 Bash、Zsh、Fish 或任意命令继续跑在你的电脑上，再把一组能操作的终端放进浏览器。换台电脑或手机打开链接，就能输入命令、切换终端、再开一个。对面拿到的是终端的输入和输出，不是桌面画面。
 
 ```sh
-# 新建一个 TTYBeam 终端工作区
-ttybeam
-
-# 分享 Wave 里已经打开的终端面板
-ttybeam wave share
+ttybeam                 # 启动 $SHELL，打印链接
+ttybeam --shell zsh     # 整个工作区都用 Zsh
+ttybeam share -- fish   # 也可以直接运行别的命令
 ```
 
-命令会打印一条链接。用浏览器打开，或者在另一个 Wave 窗口里用 `ttybeam wave join` 打开同一条链接。两个 Wave 窗口看到的是同一组终端。发起分享的程序要一直运行；停掉进程或等到链接过期，链接就失效。
+分享默认能操作。拿到完整链接的人可以输入、切换终端，也能继续开终端。发起分享的程序要一直运行；停掉进程或等到链接过期，链接就失效。
 
 <p align="center">
   <img src="site/public/brand/og-zh.png" alt="浏览器里的 TTYBeam 终端工作区" width="100%">
@@ -24,42 +22,54 @@ ttybeam wave share
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Wire protocol](https://img.shields.io/badge/wire%20protocol-v1-6fbf8b.svg)](PROTOCOL.zh-CN.md)
 
-## 两种用法
+## 能用来做什么
 
-### 独立模式
+- 一个浏览器工作区最多放 24 个活着的终端。
+- Bash、Zsh、Fish、带自定义启动文件的 shell，以及普通命令行程序都能跑。
+- 分享默认能操作；加 `--read-only` 就只能看，不能输入或改动工作区。
+- 最多 8 个查看端同时在线，看到的是同一组终端。
+- 中转服务器只转发加密后的终端帧，拿不到分享密钥。
+- 不用浏览器插件，不抓桌面，也不走远程桌面协议。
 
-`ttybeam` 会新建一套由 TTYBeam 管理的终端工作区，默认先开一个终端会话。拿到能操作的链接后，可以在浏览器里继续新建终端。
+每个终端都是发起分享的电脑上的普通 PTY。命令不在沙箱里跑，也不在中转服务器上跑。
+
+## 常用命令
 
 ```sh
 ttybeam
-ttybeam share                 # 和上一行相同
-ttybeam share -- bash -l      # 启动指定命令
-ttybeam share --read-only     # 只能查看
+ttybeam --shell bash
+ttybeam --shell zsh
+ttybeam --shell fish
+ttybeam share -- ssh build-box
+ttybeam share --read-only
 ```
 
-独立模式只管理它自己启动的进程。要使用已经开在 Wave 里的终端，用下面的 Wave 模式。
+`--shell` 会用于第一个终端，也会用于之后在浏览器里新建的终端。写在 `--` 后面的命令只用于第一个终端。
 
-### Wave 模式
+默认有效期 30 分钟。可以用 `--ttl 45m` 或 `--ttl 2h`，最长两小时。
 
-在 Wave 的终端面板里运行：
+## 接入已经开着的终端
+
+上面的命令会新建由 TTYBeam 管理的终端。有些终端软件还把已经打开的面板暴露成本地接口，TTYBeam 可以把这些面板也接进来。
+
+目前适配的是 Wave Terminal 0.14.5。在 Wave 的终端面板里运行：
+
+```sh
+ttybeam attach
+```
+
+TTYBeam 会接入当前 Wave 工作区里的其他终端面板，跳过运行桥接命令的这个面板。能操作的查看端可以切换面板、输入命令，也能新建真正的 Wave 终端。浏览器不能删除 Wave 原有的面板；只有这次分享新建的面板会显示关闭按钮。
+
+兼容命令和两个 Wave 窗口的用法：
 
 ```sh
 ttybeam wave share
-```
-
-TTYBeam 会把当前 Wave 工作区里其他终端面板接进来。运行 `ttybeam wave share` 的那个面板会排除，免得把执行分享命令的终端也发出去。浏览器里每个标签都对应一个真实的 Wave 面板，可以切换，也可以直接输入命令。
-
-点“新终端”会在 Wave 里创建一个真实的终端面板，并启动对应的终端进程。浏览器可以关闭这次分享创建的面板；原本就存在的 Wave 面板不会被浏览器删掉。
-
-要在另一个 Wave 窗口里打开同一个分享：
-
-```sh
 ttybeam wave join 'https://ttybeam.pages.dev/t/<room>#k=...&i=...' --split right
 ```
 
-`--split` 支持 `right`、`down` 和 `tab`。完整链接会写进 Wave 的本地 Web 面板配置，`#` 后面的密钥也在里面，要把这个面板当成密码一样保护。
+`--split` 支持 `right`、`down` 和 `tab`。完整链接连同 `#` 后面的密钥会写进 Wave 的本地面板配置，这个面板要像密码一样保管。
 
-Wave 模式通过 `WAVETERM_JWT` 连接 Wave 的本地 RPC。这套桥接在 Wave 0.14.5 上验证过，依赖该版本的 RPC 形状；它不是公开的 Wave 插件 API，Wave 升级后可能失效。
+Wave 桥接使用的是 Wave 内部 RPC，不是稳定的公开插件接口；当前按 0.14.5 实测，Wave 升级后可能失效。已经在运行、又没有提供本地控制接口的 shell，TTYBeam 接不进来；请用 `ttybeam` 或 `ttybeam share` 重新开一个。
 
 ## 安装
 
@@ -69,14 +79,17 @@ Homebrew：
 brew install tigerroarm/tap/ttybeam
 ```
 
+发布里带有 Apple Silicon 和 Intel macOS 的预编译 bottle，正常安装不会在本机编译，
+也不需要完整的本地工具链。如果 Homebrew 仍然尝试从源码构建，先运行 `brew update`
+刷新 tap，再装一次。
+
 安装脚本：
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/tigerroarm/ttybeam/main/install.sh | sh
 ```
 
-脚本会下载最新的 GitHub Release，用 `SHA256SUMS` 校验压缩包，再安装到 `~/.local/bin`。
-安装脚本会跟随系统语言，也可以用 `TTYBEAM_LANG=en` 或 `TTYBEAM_LANG=zh` 指定。
+脚本会下载最新的 GitHub Release，用 `SHA256SUMS` 校验压缩包，再安装到 `~/.local/bin`。安装脚本会跟随系统语言，也可以用 `TTYBEAM_LANG=en` 或 `TTYBEAM_LANG=zh` 指定。
 
 从源码构建：
 
@@ -87,29 +100,23 @@ make build
 ./bin/ttybeam --version
 ```
 
-TTYBeam 可以在 macOS、Linux 和 WSL 中的 Windows 上运行。浏览器要支持 WebSocket 和 WebCrypto。
-
-## 浏览器里能做什么
-
-一条链接对应一个工作区，每个终端会显示成一个标签。能操作的链接可以输入、切换终端、新建终端，也能关闭带关闭按钮的终端。`--read-only` 只能观看和切换，不能输入或改动工作区。
-
-用浏览器接收时不需要安装任何东西；用 `wave join` 时，那台电脑需要先装好 Wave 和 TTYBeam。链接要通过可信渠道发送，不要贴到公开 issue、截图或日志里。
+TTYBeam 可以在 macOS、Linux 和 WSL 里的 Windows 上运行。浏览器要支持 WebSocket 和 WebCrypto。
 
 ## 安全
 
-能操作的链接等同于远程终端权限。拿到链接的人可以在每个被分享的终端里，以主机用户的身份执行命令、读取文件、使用该用户能访问的凭据，并修改该用户有权修改的内容。
+能操作的链接就是远程 shell 权限。拿到链接的人可以在每个被分享的终端里，以主机用户的身份执行命令、读取文件、使用该用户能访问的凭据，并修改该用户有权修改的内容。
 
-终端数据在主机和浏览器之间使用 AES-256-GCM 加密。HKDF-SHA256 从链接里的秘密分别派生输出密钥和输入密钥。中继只转发密文和连接元数据，不能解密终端内容，也拿不到终端密钥或 `WAVETERM_JWT`。
+终端帧用 AES-256-GCM 加密，HKDF-SHA256 从链接里的秘密分别派生输出密钥和输入密钥。普通浏览器读取后会从地址栏移除 `#` 后面的内容。中转服务器只转发密文和连接元数据，拿不到终端明文，也拿不到分享密钥。
 
-独立模式下，TTYBeam 新建自己的终端进程。Wave 模式下，能操作的分享拿到的是真实 Wave 终端，这些终端的环境里通常有 `WAVETERM_JWT`，对方可以像查看其他环境变量一样把它打印出来。TTYBeam 不会主动把这个值发给中继或浏览器，但能操作的 Wave 分享仍要按“把本机 Wave 会话交给对方操作”的风险来对待。
+接入 Wave 面板时，`WAVETERM_JWT` 只在发起分享的电脑上用于连接 Wave 本地 socket。TTYBeam 不会把它发给中转服务器或查看端。能操作的查看端仍然可以在真实 Wave shell 里打印环境变量，包括 `WAVETERM_JWT`；这种分享的权限和本机操作 Wave 一样大。
 
-完整链接就是访问凭据。项目没有账号，也没有按人或按终端分配的权限，收回某个人的访问只能结束整个分享。
+完整链接就是访问凭据。项目不提供账号、按人分配的权限或单个终端权限，结束整场分享才能收回访问。
 
 项目没有第三方安全审计，也没有安全响应时间承诺。威胁模型见 [安全说明](docs/security.md)，漏洞报告方式见 [SECURITY.zh-CN.md](SECURITY.zh-CN.md)。
 
 ## 自托管
 
-公共中继不需要配置，但没有可用性承诺，在中国大陆也可能很慢或被阻断。
+公共中转不需要配置，但没有可用性承诺，在中国大陆也可能很慢或被阻断。
 
 使用自己的中继和浏览器站点：
 
@@ -126,8 +133,8 @@ ttybeam
 ## 使用边界
 
 - 一个工作区最多分享 24 个终端，同时最多 8 个浏览器连接。
-- 独立模式先提供一个由主机管理的终端。浏览器可以关闭自己新建的终端。
-- 浏览器不能关闭 Wave 原有面板。分享创建的 Wave 面板可以从浏览器关闭；结束分享时，这些面板也会被删除。
+- 分享先提供一个由主机管理的终端。浏览器可以关闭自己新建的终端，不能单独关闭主终端。
+- 分享结束后，Wave 原有面板会保留，分享创建的 Wave 面板会被删除。
 - TUI 和全屏程序重连后可能无法完整恢复。TTYBeam 回放原始终端输出，不保存应用内部状态。
 - 主机必须在线，分享结束后不能恢复原会话。
 - 没有账号体系，也没有审计日志。
@@ -137,8 +144,8 @@ ttybeam
 
 | 文档 | 内容 |
 | --- | --- |
-| [快速开始](docs/quickstart.md) | 安装、发起分享、Wave 模式、手机使用 |
-| [Wave 集成](docs/wave.md) | 现有面板、两个 Wave 窗口、版本限制 |
+| [快速开始](docs/quickstart.md) | 安装、选择 shell、发起分享、使用查看端 |
+| [已有终端：Wave](docs/wave.md) | 接入 Wave 面板、两个 Wave 窗口、版本限制 |
 | [安全说明](docs/security.md) | 密钥、链接片段、中继元数据、Wave JWT 风险 |
 | [自托管](docs/self-hosting.md) | Cloudflare 中继、浏览器站点、Tailscale 和私有网络 |
 | [常见问题](docs/faq.md) | 常见问题与限制 |
@@ -163,8 +170,7 @@ npm ci
 npm run check
 ```
 
-Wave 桥接已在 Wave 0.14.5 上手动验证。CI 用模拟的本地 RPC socket 测试协议，
-因为托管 runner 上装不了 Wave 桌面应用。
+Wave 适配器已在 Wave 0.14.5 上手动验证。CI 用模拟的本地 RPC socket 测试协议，因为托管 runner 上装不了 Wave 桌面应用。
 
 ## 许可证
 

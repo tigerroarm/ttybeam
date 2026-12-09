@@ -3,7 +3,10 @@ package share
 import (
 	"errors"
 	"net"
+	"os"
+	"runtime"
 	"testing"
+	"time"
 
 	"github.com/gorilla/websocket"
 	"github.com/tigerroarm/ttybeam/internal/crypto"
@@ -120,5 +123,53 @@ func TestCreateRemoteSessionTitleFollowsLocale(t *testing.T) {
 	}
 	if session.title != "终端 2" {
 		t.Fatalf("title = %q, want %q", session.title, "终端 2")
+	}
+}
+
+func TestNewSessionUsesConfiguredShell(t *testing.T) {
+	t.Setenv("SHELL", "/bin/sh")
+
+	command := (Config{NewSessionCommand: []string{"zsh"}}).commandForNewSession()
+	if len(command) != 1 || command[0] != "zsh" {
+		t.Fatalf("configured shell = %v", command)
+	}
+
+	command = (Config{}).commandForNewSession()
+	if len(command) != 1 || command[0] != "/bin/sh" {
+		t.Fatalf("default shell = %v", command)
+	}
+}
+
+func TestCreateRemoteSessionRunsConfiguredCommand(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("test helper uses a POSIX shell")
+	}
+
+	dir := t.TempDir()
+	marker := dir + "/started"
+	script := dir + "/shell"
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nprintf started > \"$TTYBEAM_TEST_MARKER\"\nsleep 1\n"), 0o700); err != nil {
+		t.Fatalf("write helper: %v", err)
+	}
+	t.Setenv("TTYBEAM_TEST_MARKER", marker)
+
+	codec, err := wire.NewCodec("out", "in", "room")
+	if err != nil {
+		t.Fatalf("NewCodec: %v", err)
+	}
+	host := newHostSession(Config{NewSessionCommand: []string{script}}, protocol.Material{}, codec)
+	t.Cleanup(host.close)
+
+	host.createRemoteSession(80, 24)
+
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if _, err := os.Stat(marker); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("configured command did not start")
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }

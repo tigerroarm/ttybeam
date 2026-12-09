@@ -18,7 +18,7 @@ import (
 	"github.com/tigerroarm/ttybeam/internal/share"
 )
 
-var Version = "0.2.0"
+var Version = "0.3.0"
 
 type action int
 
@@ -107,6 +107,9 @@ func parseArgs(args []string, getenv func(string) string, hostName string) (pars
 		case "version", "-v", "--version":
 			result.action = actionVersion
 			return result, nil
+		case "attach":
+			result.commandName = "attach"
+			return parseWaveShareArgs(result, args[1:], getenv, hostName)
 		case "wave":
 			return parseWaveArgs(args[1:], getenv, hostName)
 		case "share", "host":
@@ -141,6 +144,7 @@ func parseShareArgs(result parsedArgs, args []string, getenv func(string) string
 		readOnlyFlag bool
 		noQRFlag     bool
 		jsonFlag     bool
+		shellFlag    string
 	)
 	fs := flag.NewFlagSet("ttybeam "+result.commandName, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -150,6 +154,8 @@ func parseShareArgs(result parsedArgs, args []string, getenv func(string) string
 	fs.StringVar(&cfg.Name, "name", cfg.Name, tr(lang, "host name shown by the relay", "中继里显示的主机名称"))
 	fs.BoolVar(&readOnlyFlag, "read-only", false, tr(lang, "watch only; block remote input", "只看终端，不开放远程输入"))
 	fs.BoolVar(&writableFlag, "writable", false, tr(lang, "allow remote control (default)", "允许远程操作工作区（默认）"))
+	fs.StringVar(&shellFlag, "shell", "",
+		tr(lang, "shell to start, such as bash, zsh, or fish", "启动的 shell，例如 bash、zsh 或 fish"))
 	fs.BoolVar(&noQRFlag, "no-qr", false, tr(lang, "do not print a QR code", "不显示终端二维码"))
 	fs.BoolVar(&jsonFlag, "json", false, tr(lang, "print one machine-readable JSON line to stdout", "向 stdout 输出单行机器可读 JSON"))
 
@@ -166,11 +172,22 @@ func parseShareArgs(result parsedArgs, args []string, getenv func(string) string
 	if cfg.TTL < time.Second || cfg.TTL > protocol.MaxTTLSeconds*time.Second {
 		return result, fmt.Errorf("%s", tr(lang, "--ttl must be between 1 second and 2 hours", "--ttl 必须在 1 秒到 2 小时之间"))
 	}
+	shellFlag = strings.TrimSpace(shellFlag)
+	if shellFlag != "" && fs.NArg() > 0 {
+		return result, fmt.Errorf("%s", tr(lang,
+			"--shell cannot be combined with a command; use one or the other",
+			"--shell 不能和启动命令同时使用；二选一"))
+	}
 
 	cfg.Writable = !readOnlyFlag || writableFlag
 	cfg.NoQR = noQRFlag
 	cfg.JSON = jsonFlag
-	cfg.Command = append([]string(nil), fs.Args()...)
+	if shellFlag != "" {
+		cfg.Command = []string{shellFlag}
+		cfg.NewSessionCommand = []string{shellFlag}
+	} else {
+		cfg.Command = append([]string(nil), fs.Args()...)
+	}
 	result.cfg = cfg
 	return result, nil
 }
@@ -226,7 +243,11 @@ func parseWaveShareArgs(result parsedArgs, args []string, getenv func(string) st
 		jsonFlag     bool
 		excludes     = stringListValue{language: lang}
 	)
-	fs := flag.NewFlagSet("ttybeam wave share", flag.ContinueOnError)
+	commandName := result.commandName
+	if commandName == "" {
+		commandName = "attach"
+	}
+	fs := flag.NewFlagSet("ttybeam "+commandName, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	fs.StringVar(&cfg.RelayURL, "relay", cfg.RelayURL, tr(lang, "relay WebSocket URL", "中继 WebSocket 地址"))
 	fs.Var(&ttlValue{target: &cfg.TTL, language: lang}, "ttl",
@@ -252,8 +273,8 @@ func parseWaveShareArgs(result parsedArgs, args []string, getenv func(string) st
 	}
 	if fs.NArg() != 0 {
 		return result, fmt.Errorf("%s", tr(lang,
-			"wave share does not accept a command; it attaches the terminals in the current Wave workspace",
-			"wave share 不接受启动命令；它会接入当前 Wave 工作区里的终端"))
+			"attach does not accept a command; it attaches terminals from the current host",
+			"attach 不接受启动命令；它会接入当前主机里的终端"))
 	}
 	if readOnlyFlag && writableFlag {
 		return result, fmt.Errorf("%s", tr(lang, "--read-only and --writable cannot be used together", "--read-only 与 --writable 不能同时使用"))
@@ -371,32 +392,39 @@ func usage(language string) string {
 	lang := normalizeLanguage(language)
 	if lang == "zh" {
 		return fmt.Sprintf(`TTYBeam
-把终端工作区带到另一台设备，不用共享桌面。
+在任何设备上接着用一组终端，不共享桌面。
 
 用法:
+  ttybeam [参数] [--] [命令 [参数...]]
   ttybeam share [flags] [--] [命令 [参数...]]
   ttybeam host  [flags] [--] [命令 [参数...]]   # share 的别名
-  ttybeam [flags] [--] [命令 [参数...]]
-  ttybeam wave share [flags]        # 分享当前 Wave 工作区里的终端面板
-  ttybeam wave join <链接>          # 在另一个 Wave 窗口里打开分享
+  ttybeam attach [参数]             # 接入支持的终端软件里已打开的面板
 
-默认启动 $SHELL，并生成一条可远程输入的工作区链接。拿到完整链接的人
+默认启动 $SHELL，并打印一条可操作的工作区链接。拿到完整链接的人
 可以操作这个工作区；只想让对方查看，加 --read-only。
 
-Wave 模式必须在 Wave 的终端面板里运行。TTYBeam 会接入当前工作区里已有的
-终端面板；远端新建终端时，也会在 Wave 里创建真实终端。
+Bash、Zsh、Fish 和任意终端程序都能用:
+  ttybeam --shell bash
+  ttybeam --shell zsh
+  ttybeam --shell fish
+  ttybeam share -- ssh build-box
+
+attach 模式通过终端宿主提供的本地接口接入已有终端。目前支持 Wave
+Terminal 0.14.5；其他终端程序直接用 ttybeam 或 ttybeam share 新开
+一个共享终端。wave share 仍然可以用，是兼容别名。
 
 选项:
   --relay <url>     relay WebSocket 地址（默认环境变量 TTYBEAM_RELAY）
   --ttl <时长>      有效期，如 30m、1800s、45；默认 30m，最大 2h
   --name <名称>     relay 中显示的主机名称
+  --shell <名称>    启动的 shell，例如 bash、zsh 或 fish
   --read-only       只看终端，不开放远程输入
   --writable        允许远程操作工作区（默认）
   --no-qr           不显示分享链接二维码
   --json            向 stdout 输出单行机器可读 JSON
   -h, --help        显示本帮助
 
-Wave share 选项:
+attach 选项:
   --workspace <id>  指定 Wave 工作区；默认取 WAVETERM_WORKSPACEID
   --exclude <id>    排除一个 Wave 终端面板；可以重复
   --snapshot-size   每个终端的初始回放上限，单位字节
@@ -408,40 +436,47 @@ Wave share 选项:
 命令示例:
   ttybeam
   ttybeam --read-only
+  ttybeam --shell zsh
   ttybeam share -- bash -l
-  ttybeam wave share
-  ttybeam wave join 'https://ttybeam.pages.dev/t/...' --split right
+  ttybeam attach
 `, protocol.DefaultViewerBase)
 	}
 	return fmt.Sprintf(`TTYBeam
-Your terminal workspace, anywhere. No screen sharing.
+Share a terminal workspace anywhere. No screen sharing.
 
 Usage:
+  ttybeam [flags] [--] [command [args...]]
   ttybeam share [flags] [--] [command [args...]]
   ttybeam host  [flags] [--] [command [args...]]   # alias for share
-  ttybeam [flags] [--] [command [args...]]
-  ttybeam wave share [flags]        # attach the terminals in the current Wave workspace
-  ttybeam wave join <url>           # open a share in another Wave window
+  ttybeam attach [flags]            # attach terminals already running in a supported host
 
 By default, TTYBeam starts $SHELL and prints a writable workspace link.
 Anyone with the full link can control that workspace. Add --read-only to let
 someone watch without input.
 
-Wave mode must run inside a Wave terminal pane. TTYBeam attaches the other
-terminal panes in the current workspace. Terminals created remotely are created
-as real Wave panes.
+Any shell or terminal program works:
+  ttybeam --shell bash
+  ttybeam --shell zsh
+  ttybeam --shell fish
+  ttybeam share -- ssh build-box
+
+attach mode uses the terminal host's local API. The current adapter supports
+Wave Terminal 0.14.5. Other terminal apps can use ttybeam or ttybeam share
+to start a new shared shell. wave share remains available as a compatibility
+alias.
 
 Options:
   --relay <url>       relay WebSocket URL (default: TTYBEAM_RELAY)
   --ttl <duration>    lifetime such as 30m, 1800s, or 45; default 30m, max 2h
   --name <name>       host name shown by the relay
+  --shell <name>      shell to start, such as bash, zsh, or fish
   --read-only         watch only; block remote input
   --writable          allow remote control (default)
   --no-qr             do not print a share QR code
   --json              print one machine-readable JSON line to stdout
   -h, --help          show this help
 
-Wave share options:
+Attach options:
   --workspace <id>    Wave workspace; defaults to WAVETERM_WORKSPACEID
   --exclude <id>      leave out a Wave pane; may be repeated
   --snapshot-size     initial replay limit per pane, in bytes
@@ -453,9 +488,9 @@ Environment:
 Examples:
   ttybeam
   ttybeam --read-only
+  ttybeam --shell zsh
   ttybeam share -- bash -l
-  ttybeam wave share
-  ttybeam wave join 'https://ttybeam.pages.dev/t/...' --split right
+  ttybeam attach
 `, protocol.DefaultViewerBase)
 }
 

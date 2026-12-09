@@ -114,8 +114,8 @@ Permissions are enforced on the host:
 - a writable viewer can send input to any attached terminal, create terminals, and close
   terminals created by the share.
 
-One workspace exposes at most 24 terminals and 8 browser connections. The initial standalone
-terminal and existing Wave panes cannot be closed remotely. New terminals carry a `closable`
+One workspace exposes at most 24 terminals and 8 browser connections. The initial terminal
+and existing Wave panes cannot be closed remotely. New terminals carry a `closable`
 marker, can be closed by a viewer, and are removed when the share ends.
 
 A writable link acts as the host user. The remote person can read files and environment
@@ -123,7 +123,7 @@ variables available to that user, reach network resources and credentials, and m
 anything the user can modify. Local sudo policy, file permissions, and network policy still
 limit the impact.
 
-## 5. Wave mode risks
+## 5. Wave adapter risks
 
 Wave injects `WAVETERM_JWT` into terminal processes. TTYBeam uses it to reach the local Wave
 socket and:
@@ -174,13 +174,13 @@ provide anonymity or hide network location.
 
 ## 7. Replay and secrets in output
 
-Standalone mode:
+Normal terminal workspace:
 
 - the host replays output from terminals it started;
 - each terminal keeps at most the latest 2 MiB of raw bytes;
 - output printed after the share starts but before a browser joins can still appear.
 
-Wave mode:
+Wave adapter:
 
 - attaching an existing pane reads its current snapshot, up to 512 KiB by default;
 - the snapshot can contain output, tokens, or other content printed before the share began;
@@ -219,7 +219,7 @@ application state, undrawn regions, or lost keystrokes.
 ## 9. Operating guidance
 
 - Send a writable link only to someone who needs terminal control.
-- In Wave mode, use `--exclude` to omit sensitive panes or use `--read-only`.
+- In the Wave adapter, use `--exclude` to omit sensitive panes or use `--read-only`.
 - Use a short TTL. The 30-minute default is enough for most troubleshooting.
 - Treat the full link as a password. Keep it out of public issues, CI logs, and screenshots.
 - If a Wave snapshot may contain old secrets, reduce `--snapshot-size` or share a clean

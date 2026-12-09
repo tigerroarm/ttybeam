@@ -6,10 +6,17 @@ English | [Chinese](../faq.md)
 
 ### What is TTYBeam?
 
-TTYBeam puts a set of terminal panes in a browser. Anyone with the link can switch, watch,
+TTYBeam puts a live terminal workspace in a browser. Anyone with the link can switch, watch,
 and type. It does not stream the desktop, browser windows, notifications, or other apps.
 
-The terminals can be shells started by TTYBeam or panes already open in Wave.
+The main path starts Bash, Zsh, Fish, or another command on the host. The current adapter for
+already-running panes supports Wave Terminal 0.14.5.
+
+### Which shells can I use?
+
+Bash, Zsh, Fish, and any executable that works in a normal PTY. Use
+`ttybeam --shell bash`, `--shell zsh`, or `--shell fish`. The selected shell is also used for
+terminals created from the browser. A command after `--` runs instead of the shell.
 
 ### How is this different from screen sharing?
 
@@ -26,30 +33,30 @@ TTYBeam is for lending a set of live terminals to another device for a short tim
 for long-term remote login, tmux for sessions that must survive disconnects, and remote
 desktop when you need a graphical interface.
 
-TTYBeam does not manage tmux sessions or preserve standalone terminals on its own.
+TTYBeam does not manage tmux sessions or preserve TTYBeam terminals on its own.
 
 ### Does the other device need software?
 
-A browser viewer needs only a browser with WebSocket and WebCrypto support. `wave join` runs
-inside Wave, so that device needs Wave and TTYBeam.
+A browser viewer needs only a browser with WebSocket and WebCrypto support. The optional
+`wave join` command runs inside Wave, so that device needs Wave and TTYBeam.
 
 ### Does it support Windows?
 
 A host can run in WSL. Native Windows is not supported as a host. Browsers on Windows can
 open a viewer.
 
-## Wave
+## Existing terminals: Wave
 
 ### Can it share terminals already open in Wave?
 
 Yes. Run this inside a Wave terminal pane:
 
 ```sh
-ttybeam wave share
+ttybeam attach
 ```
 
 TTYBeam lists the terminal panes in the current workspace, attaches the others, and excludes
-the pane running the bridge.
+the pane running the bridge. `ttybeam wave share` remains available as a compatibility alias.
 
 ### What happens when I create a terminal in the browser?
 
@@ -77,7 +84,7 @@ see the same terminals.
 It opens the TTYBeam viewer, not a copy of the source Wave layout. Viewer tabs map to the
 shared terminals; the second Wave still manages its own layout.
 
-### Why is the pane running wave share missing?
+### Why is the pane running attach missing?
 
 That pane is hosting the bridge. Sharing it would create a loop. Start the share from another
 Wave terminal if you want to expose that shell.
@@ -85,8 +92,8 @@ Wave terminal if you want to expose that shell.
 ### Will it survive a Wave upgrade?
 
 The current bridge is tested against Wave 0.14.5's local RPC. It is not a public plugin API
-and has no stable compatibility promise. If Wave changes the RPC, use standalone `ttybeam`
-mode until the bridge is updated.
+and has no stable compatibility promise. If Wave changes the RPC, start a new workspace with
+`ttybeam` until the bridge is updated.
 
 ### What connects the two Wave windows?
 
@@ -97,8 +104,8 @@ the TTYBeam relay and encrypted terminal data. No desktop image is sent.
 
 ### Is it writable by default?
 
-Yes. `ttybeam`, `ttybeam share`, and `ttybeam wave share` create writable workspaces by
-default. Anyone with the link can execute commands in every shared terminal as the host user.
+Yes. `ttybeam`, `ttybeam share`, and `ttybeam attach` create writable workspaces by default.
+Anyone with the link can execute commands in every shared terminal as the host user.
 
 Add `--read-only` for a watch-only share.
 
@@ -136,9 +143,9 @@ Rotate the credential in the relevant system.
 
 ### Can output from before the share appear?
 
-Standalone mode replays output from terminals TTYBeam started after the share began. Wave
-mode reads each pane's current snapshot, up to 512 KiB by default, so older output can appear
-in the viewer.
+The normal mode replays output from terminals TTYBeam started after the share began. The Wave
+adapter reads each pane's current snapshot, up to 512 KiB by default, so older output can
+appear in the viewer.
 
 Use a smaller `--snapshot-size` to limit the initial replay.
 
@@ -167,9 +174,9 @@ browser connection.
 
 ### Why can't the browser resize the host terminal?
 
-The viewer does not send resize events. Standalone terminals keep the host size, and existing
-Wave panes keep their Wave size. A Wave terminal created from the viewer uses the current
-viewer size.
+The viewer does not send resize events. Terminals started by TTYBeam keep the host size, and
+existing Wave panes keep their Wave size. A Wave terminal created from the viewer uses the
+current viewer size.
 
 A narrow phone may need horizontal scrolling for wide output. The browser does not resize
 the source terminal.
@@ -216,7 +223,9 @@ can still affect the connection.
 ### Homebrew cannot find the formula
 
 Run `brew update` and try again. If it is still missing, use the install script or build from
-source.
+source. Release builds include prebuilt macOS bottles; if Homebrew starts a source build or
+stops at a Command Line Tools check, the tap is stale. Run `brew update` and retry, or use the
+install script.
 
 ### The install script failed
 
