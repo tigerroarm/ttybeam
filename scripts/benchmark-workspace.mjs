@@ -12,6 +12,7 @@ import { join, extname } from "node:path";
 import { createInterface } from "node:readline";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
+import { sampleEcho } from "./echo-probe.mjs";
 import { startLinkProfile } from "./test-link-profile.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -112,17 +113,31 @@ try {
   cleanup.push(()=>browser.close());
   const context=await browser.newContext({viewport:{width:1280,height:780},locale:"en-US"});
   const page=await context.newPage();
-  await page.addInitScript(() => {
+  const measureEcho = process.env.TTYBEAM_ECHO_PROBE === "1";
+  await page.addInitScript((probeEnabled) => {
     let current;
     const Native = window.WebSocket;
-    window.WebSocket = class extends Native { constructor(...args) { super(...args); current=this; } };
+    window.WebSocket = class extends Native {
+      constructor(...args) {
+        super(...args);
+        current=this;
+        if (probeEnabled) this.addEventListener("message",event=>{
+          if (typeof event.data !== "string") window.ttybeamEchoProbe?.markReceive();
+        });
+      }
+    };
+    if (probeEnabled) window.ttybeamTestSocket = () => current;
     window.ttybeamTestDisconnect = () => current.close(4000,"fixture reconnect");
-  });
+  }, measureEcho);
   const rows = ".terminal-mount:not([hidden]) .xterm-rows";
   const start=performance.now();
   await page.goto(url);
   await watch(rows,"TTYBEAM-FIXTURE-READY",page);
   const startup=performance.now()-start;
+  if (measureEcho) {
+    const timings=await sampleEcho(page, 24);
+    console.log(JSON.stringify({browser_engine:browserName,link_profile:linkProfile,...timings}));
+  }
   assert.equal(new URL(page.url()).hash,"","share key left the address bar");
   const latency=[];
   for(let i=0;i<5;i++){

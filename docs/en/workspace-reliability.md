@@ -40,3 +40,11 @@ TTYBEAM_PLAYWRIGHT="$pw_tmp/node_modules/playwright/index.mjs" \
 Set `CHROMIUM_EXECUTABLE` if using a preinstalled Chromium instead. Use `TTYBEAM_REQUIRE_PASTE=0` when running the same timed journey on an older baseline that lacks paste recovery. Do not publish the fixture's private links, browser traces, or terminal contents from a real user session.
 
 The browser journey can run with `TTYBEAM_BROWSER=chromium|firefox|webkit` after installing that engine in Playwright. Set `TTYBEAM_LINK_PROFILE=weak` to shape the viewer-to-relay connection at 60 ms one-way latency and 512 KiB/s each way. This is a controlled network model, not a real WAN or a packet-loss test. CI runs the three normal profiles plus Chromium on the shaped link.
+
+### Profile input-to-echo latency
+
+Set `TTYBEAM_ECHO_PROBE=1` to measure 24 final Enter keystrokes after preparing a fixture command. This browser-side probe reports event-to-send, round trip to the first reply frame (including the relay and PTY), decryption, and when the fixture response reaches the terminal DOM. It sends no diagnostic data, records no frame payload or share key, and is not equivalent to a camera measuring display latency.
+
+On loopback Chromium, across three alternating pairs, the current code's median key-to-DOM latency was 23.3 ms. The middle run medians were 6.6 ms from send to receive and 16.4 ms from decryption to the terminal DOM. On one shaped-link run, those stages were 124.9 ms and 14.1 ms, with 140 ms end to end. The WebCrypto stages were each at most 0.2 ms at the 95th percentile in the current-build samples. The 55 ms older number measures typing the whole command, not a single Enter keystroke.
+
+An idle-write fast path was tried separately. It did not improve the median reliably (23.3 ms current, 23.8 ms candidate), so the production queue was left unchanged. Do not replace asynchronous xterm rendering with synchronous writes based on this test.
