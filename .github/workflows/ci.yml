@@ -142,3 +142,56 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run deploy:dry-run
+
+  browser-journey:
+    name: Browser journey (${{ matrix.browser }}, ${{ matrix.link }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            link: normal
+          - browser: firefox
+            link: normal
+          - browser: webkit
+            link: normal
+          - browser: chromium
+            link: weak
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26.x"
+          cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            site/package-lock.json
+            relay/package-lock.json
+      - run: make build
+      - run: npm ci && npm run build
+        working-directory: site
+      - run: npm ci
+        working-directory: relay
+      - name: Install Playwright and browser
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/ttybeam-e2e" --no-save playwright@1.65.2
+          "$RUNNER_TEMP/ttybeam-e2e/node_modules/.bin/playwright" install --with-deps "$BROWSER"
+      - name: Exercise the real terminal journey
+        env:
+          TTYBEAM_BROWSER: ${{ matrix.browser }}
+          TTYBEAM_LINK_PROFILE: ${{ matrix.link }}
+          TTYBEAM_REQUIRE_PASTE: "1"
+        run: |
+          set -euo pipefail
+          export TTYBEAM_PLAYWRIGHT="$RUNNER_TEMP/ttybeam-e2e/node_modules/playwright/index.mjs"
+          node scripts/benchmark-workspace.mjs

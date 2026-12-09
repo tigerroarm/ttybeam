@@ -12,11 +12,16 @@ import { join, extname } from "node:path";
 import { createInterface } from "node:readline";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
+import { startLinkProfile } from "./test-link-profile.mjs";
 
 const root = new URL("../", import.meta.url);
 const requireRelay = createRequire(new URL("relay/package.json", root));
 const { Miniflare, convertV4MiniflareOptions } = requireRelay("miniflare");
-const { chromium, devices } = await import(process.env.TTYBEAM_PLAYWRIGHT || "playwright");
+const playwright = await import(process.env.TTYBEAM_PLAYWRIGHT || "playwright");
+const browserName = process.env.TTYBEAM_BROWSER || "chromium";
+assert(["chromium", "firefox", "webkit"].includes(browserName), "unsupported browser engine");
+const browserType = playwright[browserName];
+const linkProfile = process.env.TTYBEAM_LINK_PROFILE || "normal";
 const temp = await mkdtemp(join(tmpdir(), "ttybeam-journey-"));
 const siteDist = new URL("site/dist/", root);
 const cli = process.env.TTYBEAM_BIN || fileURLToPath(new URL("bin/ttybeam", root));
@@ -70,12 +75,14 @@ try {
   cleanup.push(()=>relay.dispose());
   const relayURL = new URL("/ws", await relay.ready);
   relayURL.protocol = "ws:";
+  const shapedLink = await startLinkProfile(requireRelay("ws"), relayURL, linkProfile);
+  cleanup.push(shapedLink.close);
   const site = createServer(async (req,res) => {
     try {
       const route = new URL(req.url,"http://127.0.0.1").pathname;
       if(route === "/config.js") {
         res.setHeader("content-type", types[".js"]);
-        res.end("window.TTYBEAM_RELAY = " + JSON.stringify(relayURL.href) + ";");
+        res.end("window.TTYBEAM_RELAY = " + JSON.stringify(shapedLink.url.href) + ";");
         return;
       }
       const relative = /^\/t\/[\w-]+\/?$/.test(route) ? "t/index.html" : (route === "/" ? "index.html" : route.slice(1));
@@ -101,7 +108,7 @@ try {
     host.once("error",(e)=>finish(fail,e));
     host.once("exit",()=>finish(fail,Error("CLI exited before ready")));
   });
-  const browser = await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE || undefined});
+  const browser = await browserType.launch({executablePath:process.env.CHROMIUM_EXECUTABLE || undefined});
   cleanup.push(()=>browser.close());
   const context=await browser.newContext({viewport:{width:1280,height:780},locale:"en-US"});
   const page=await context.newPage();
@@ -139,7 +146,10 @@ try {
     await watch(rows,"TTYBEAM-BURST-DONE",page);
     reconnect.push(performance.now()-started);
   }
-  const mobile=await browser.newContext({...devices["iPhone 13"],locale:"zh-CN"});
+  const mobileOptions = browserName === "firefox"
+    ? {viewport:{width:390,height:664},hasTouch:true,deviceScaleFactor:3}
+    : playwright.devices["iPhone 13"];
+  const mobile=await browser.newContext({...mobileOptions,locale:"zh-CN"});
   const mobilePage=await mobile.newPage();
   await mobilePage.goto(readOnly);
   await watch(rows,"TTYBEAM-BURST-DONE",mobilePage);
@@ -173,7 +183,7 @@ try {
     assert.equal(await mobilePage.locator(".session-tab-close").count(),0);
     workspaceNavigation = true;
   }
-  const report={browser:browser.version(), startup_ms:Math.round(startup),input_roundtrip:mm(latency),
+  const report={browser_engine:browserName, browser:browser.version(), link_profile:linkProfile, startup_ms:Math.round(startup),input_roundtrip:mm(latency),
     burst_payload_bytes:71 * 9000,burst_ms:Math.round(burst),reconnect_and_replay:mm(reconnect),
     mobile_read_only:true, paste_recovery:pasteRecovery, workspace_navigation:workspaceNavigation};
   if (process.env.TTYBEAM_REQUIRE_PASTE === "1") {

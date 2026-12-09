@@ -38,3 +38,5 @@ TTYBEAM_PLAYWRIGHT="$pw_tmp/node_modules/playwright/index.mjs" \
 ```
 
 Set `CHROMIUM_EXECUTABLE` if using a preinstalled Chromium instead. Use `TTYBEAM_REQUIRE_PASTE=0` when running the same timed journey on an older baseline that lacks paste recovery. Do not publish the fixture's private links, browser traces, or terminal contents from a real user session.
+
+The browser journey can run with `TTYBEAM_BROWSER=chromium|firefox|webkit` after installing that engine in Playwright. Set `TTYBEAM_LINK_PROFILE=weak` to shape the viewer-to-relay connection at 60 ms one-way latency and 512 KiB/s each way. This is a controlled network model, not a real WAN or a packet-loss test. CI runs the three normal profiles plus Chromium on the shaped link.

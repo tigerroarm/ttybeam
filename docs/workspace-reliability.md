@@ -40,3 +40,5 @@ TTYBEAM_PLAYWRIGHT="$pw_tmp/node_modules/playwright/index.mjs" \
 ```
 
 如果用已安装的 Chromium，可以指定 `CHROMIUM_EXECUTABLE`。复测旧版时设 `TTYBEAM_REQUIRE_PASTE=0`，跳过旧版不支持的粘贴恢复等检查。不要公开测试链接、浏览器录制，或从真实会话采集的终端内容。
+
+安装所需的 Playwright 浏览器后，可用 `TTYBEAM_BROWSER=chromium|firefox|webkit` 指定运行引擎。设置 `TTYBEAM_LINK_PROFILE=weak` 会给查看端与中继之间的连接增加 60 毫秒单向延迟，并将每个方向限制为 512 KiB/s。这是受控模拟，不代表真实公网，也没有模拟丢包。CI 分别验证三个引擎的正常网况，以及 Chromium 的限速网况。
