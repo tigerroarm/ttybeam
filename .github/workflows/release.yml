@@ -297,9 +297,10 @@ jobs:
           ./release/homebrew.sh "$VERSION" dist > "$tap_dir/Formula/ttybeam.rb"
           brew trust --formula tigerroarm/tap/ttybeam
 
-          mapfile -t bottle_json < <(
-            find "$RUNNER_TEMP/bottles" -maxdepth 1 -name '*.bottle.json' -print
-          )
+          bottle_json=()
+          while IFS= read -r json; do
+            bottle_json+=("$json")
+          done < <(find "$RUNNER_TEMP/bottles" -maxdepth 1 -name '*.bottle.json' -print)
           test "${#bottle_json[@]}" -gt 0
           brew bottle --merge --write --no-commit "${bottle_json[@]}"
           install -m 0644 "$tap_dir/Formula/ttybeam.rb" "$RUNNER_TEMP/ttybeam.rb"
