@@ -1,30 +1,32 @@
-# Workspace reliability and performance
+# 工作区可靠性与性能复验
 
-Run `scripts/benchmark-workspace.mjs` before changing the viewer recovery or output path. This test starts the built Go CLI with a real PTY, starts the bundled relay in a local Workers runtime, and opens the built site in Chromium. It only uses loopback and a disposable input fixture. No public deployment, Wave credentials, or users' terminals are involved.
+[English](en/workspace-reliability.md) | 简体中文
 
-## What changed
+修改查看端的重连或输出逻辑前，先跑 `scripts/benchmark-workspace.mjs`。它会启动真实 Go CLI 和 PTY、在本地 Workers 运行时启动中继，再用 Chromium 打开构建好的页面。所有流量均走本机回环地址，测试端只运行临时脚本，不接触生产部署、Wave 凭证或用户的终端。
 
-- **Connection policy:** A live WebSocket at the relay is not yet a usable workspace. The viewer only reports “connected” and enables authorized operations after the authenticated workspace arrives. Both the relay and workspace handshakes have deadlines. A short network drop gets one rapid, jittered retry before exponential backoff. A resumed workspace restores the last selected terminal if it still exists.
-- **Output path:** Xterm writes stay ordered; a small module coalesces terminal bytes and waits when its queue passes a high watermark. A snapshot flushes before the viewer reports replay complete. This avoids pausing network-frame processing on every xterm callback without changing the V1 wire format, keys, or relay routing. It is a browser-side bound on bytes queued to xterm, not end-to-end WebSocket backpressure.
-- **First use:** The command distinguishes the collaborative control link from the separate read-only link, labels the QR code with its permission, and tells the receiver to open it in a browser. Refreshing deliberately forgets the key; the same-origin viewer can accept the original link through an in-page recovery field without storing it or sending it in an HTTP request. Terminal metadata cannot upgrade permissions after a read-only workspace acknowledgement.
-- **References:** [xterm.js flow control](https://xtermjs.org/docs/guides/flowcontrol/) describes why waiting on every write callback is costly and documents watermarks. [ttyd](https://github.com/tsl0922/ttyd) is a useful reference for low-friction browser terminal access, and [GoTTY](https://github.com/yudai/gotty) for reconnect behavior. TTYBeam retains its own relay, workspace, and end-to-end encryption semantics; no competitor throughput claim is made.
+## 改动
 
-## Local measurements
+- **连接：** 连上中继不等于工作区可用。收到并验证主机发来的工作区后，查看端才显示「已连接」，并打开有权限的操作。中继和工作区握手各有超时。短暂断线时先快速重试一次，反复失败才拉长间隔。原选中的终端如果仍存在，重连后会继续显示它。
+- **输出：** 小块输出合并后交给 xterm，达到排队上限时才等待渲染。完成回放前会等待最后一批输出。这样不必每次写入都等回调，同时保留输出顺序、V1 协议和中继路由。这里限制的是浏览器交给 xterm 的排队数据，不是对整条 WebSocket 链路实现端到端限流。
+- **第一次打开：** CLI 区分可操作链接和只读链接，注明二维码的权限。刷新会丢弃密钥；这时可以在同源查看页粘贴完整的原链接。页面不保存这些内容，也不会把密钥放进 HTTP 请求。只读工作区不会因收到单终端元数据而开放输入。
+- **参考实现：** [xterm.js 流量控制](https://xtermjs.org/docs/guides/flowcontrol/)解释了逐块等待回调的开销；[ttyd](https://github.com/tsl0922/ttyd)可作浏览器入口的参考，[GoTTY](https://github.com/yudai/gotty)可作重连策略的参考。TTYBeam 保留自己的中继、工作区和端到端加密语义，下表没有竞品性能结论。
 
-Three runs per build with 5 reconnects and 5 input round trips per run; median of the three results (each run uses its own session). Headless Chromium 158 on the same Linux cloud host, local PTY/Worker/static viewer, with a 639,000-byte synthetic burst before PTY newline translation. Both builds use V1 and the same workload. Wall-clock times include terminal rendering and Playwright observation.
+## 本地实测
 
-| Journey | Main (`1bff8bd`) | Candidate |
+每个版本在同一台 Linux 云电脑上运行三轮；每轮测五次输入回显、五次断线恢复，再取三轮结果的中位数。使用无头 Chromium 158，浏览器、Worker 和 PTY 均在本地。连续输出使用 639,000 字节的合成内容，不含 PTY 转换换行时增加的字节。
+
+| 场景 | 原版（`1bff8bd`） | 候选版 |
 | --- | ---: | ---: |
-| View the first marker | 213 ms | 264 ms |
-| Type a line and see the response | 62 ms | 55 ms |
-| See the end of the 639,000-byte burst | 871 ms | 183 ms |
-| Recover connection and see the end of the replay | 3,325 ms | 402 ms |
+| 打开页面到看到第一个标记 | 213 ms | 264 ms |
+| 输入一行到看到回显 | 62 ms | 55 ms |
+| 看到批量输出的最后一个标记 | 871 ms | 183 ms |
+| 断线到看到回放结束 | 3,325 ms | 402 ms |
 
-The cold-open samples vary; this change does not show a repeatable improvement there. The reconnect result is for forced loss of the viewer transport while the host remains alive; it does not apply to host failure, WAN congestion, or restoring arbitrary full-screen applications. Desktop and iPhone-profile flows were exercised in Chromium; native Safari/Firefox/Edge and live Wave desktop validation are separate requirements.
+首屏样本有波动，这次没有证明首屏加快。重连数据来自主动断开查看端后重新连接，期间主机保持在线，不能外推到主机退出、广域网拥堵或任意全屏程序的恢复。另外，iPhone 结果来自 Chromium 的设备模拟，原生 Safari、Firefox、Edge 和 Wave 桌面要独立验证。
 
-## Reproduce
+## 复现
 
-Install Go and Node as specified in the project README. Use Playwright with a Chromium it supports:
+按 README 准备 Go 和 Node；接着安装 Playwright 和 Chromium：
 
 ```sh
 make build
@@ -37,4 +39,4 @@ TTYBEAM_PLAYWRIGHT="$pw_tmp/node_modules/playwright/index.mjs" \
   TTYBEAM_REQUIRE_PASTE=1 node scripts/benchmark-workspace.mjs
 ```
 
-Set `CHROMIUM_EXECUTABLE` if using a preinstalled Chromium instead. Use `TTYBEAM_REQUIRE_PASTE=0` when running the same timed journey on an older baseline that lacks paste recovery. Do not publish the fixture's private links, browser traces, or terminal contents from a real user session.
+如果用已安装的 Chromium，可以指定 `CHROMIUM_EXECUTABLE`。复测旧版时设 `TTYBEAM_REQUIRE_PASTE=0`，跳过旧版不支持的粘贴恢复等检查。不要公开测试链接、浏览器录制，或从真实会话采集的终端内容。
