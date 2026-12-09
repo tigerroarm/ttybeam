@@ -314,6 +314,7 @@ jobs:
           VERSION: ${{ needs.validate.outputs.version }}
         run: |
           set -euo pipefail
+          gh auth setup-git
           tap_dir="$RUNNER_TEMP/homebrew-tap"
           gh repo clone "$TAP_REPO" "$tap_dir" -- --depth=1
           mkdir -p "$tap_dir/Formula"
