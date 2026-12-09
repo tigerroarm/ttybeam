@@ -48,3 +48,9 @@ Set `TTYBEAM_ECHO_PROBE=1` to measure 24 final Enter keystrokes after preparing 
 On loopback Chromium, across three alternating pairs, the current code's median key-to-DOM latency was 23.3 ms. The middle run medians were 6.6 ms from send to receive and 16.4 ms from decryption to the terminal DOM. On one shaped-link run, those stages were 124.9 ms and 14.1 ms, with 140 ms end to end. The WebCrypto stages were each at most 0.2 ms at the 95th percentile in the current-build samples. The 55 ms older number measures typing the whole command, not a single Enter keystroke.
 
 An idle-write fast path was tried separately. It did not improve the median reliably (23.3 ms current, 23.8 ms candidate), so the production queue was left unchanged. Do not replace asynchronous xterm rendering with synchronous writes based on this test.
+
+### Reconnect with more than one terminal
+
+Use `TTYBEAM_REPLAY_PROBE=1` with `TTYBEAM_REQUIRE_PASTE=1` to measure what arrives before the selected terminal's history marker. The V1 host now gives a bounded fast path to short replays behind a large history: it can move at most 24 KiB of raw history ahead. It does not change tab order, keys, directed delivery, per-terminal chunk order, or the amount of history retained. Live output still follows the entire directed replay.
+
+On the same 60 ms one-way, 512 KiB/s link, two runs per build with a long-history first terminal and a short-history second terminal: the selected short terminal reached its marker in 2.07–2.09 s before and 0.79–0.80 s after. Before the marker the browser received 886,852 encrypted binary payload bytes before, versus 174,562–207,453 after. Full replay remained 886,852 bytes in both builds. Selecting the long terminal still took about 2.1 s, and a single terminal retained the original order. This tests a controlled two-terminal workload, not a reduction in bandwidth or a result for every tab selection.

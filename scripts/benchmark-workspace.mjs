@@ -37,6 +37,9 @@ for raw in sys.stdin:
     if command == "burst":
         sys.stdout.write(("abcdefghij" * 7 + "\\n") * 9000)
         print("TTYBEAM-BURST-DONE", flush=True)
+    elif command == "short-burst":
+        sys.stdout.write(("abcdefghij" * 7 + "\\n") * 96)
+        print("TTYBEAM-SHORT-DONE", flush=True)
     elif command.startswith("ping-") and command[5:].isdigit():
         print("TTYBEAM-PONG-" + command[5:], flush=True)
 `;
@@ -114,13 +117,25 @@ try {
   const context=await browser.newContext({viewport:{width:1280,height:780},locale:"en-US"});
   const page=await context.newPage();
   const measureEcho = process.env.TTYBEAM_ECHO_PROBE === "1";
-  await page.addInitScript((probeEnabled) => {
+  const measureReplay = process.env.TTYBEAM_REPLAY_PROBE === "1";
+  await page.addInitScript(({probeEnabled,replayEnabled}) => {
     let current;
     const Native = window.WebSocket;
     window.WebSocket = class extends Native {
       constructor(...args) {
         super(...args);
         current=this;
+        if (replayEnabled) {
+          const wire = {frames:0, bytes:0, last:performance.now()};
+          window.ttybeamReplayWire = wire;
+          this.addEventListener("message",event=>{
+            if (event.data instanceof ArrayBuffer) {
+              wire.frames += 1;
+              wire.bytes += event.data.byteLength;
+              wire.last = performance.now();
+            }
+          });
+        }
         if (probeEnabled) this.addEventListener("message",event=>{
           if (typeof event.data !== "string") window.ttybeamEchoProbe?.markReceive();
         });
@@ -128,7 +143,7 @@ try {
     };
     if (probeEnabled) window.ttybeamTestSocket = () => current;
     window.ttybeamTestDisconnect = () => current.close(4000,"fixture reconnect");
-  }, measureEcho);
+  }, {probeEnabled:measureEcho,replayEnabled:measureReplay});
   const rows = ".terminal-mount:not([hidden]) .xterm-rows";
   const start=performance.now();
   await page.goto(url);
@@ -147,11 +162,33 @@ try {
     await watch(rows,"TTYBEAM-PONG-"+i,page);
     latency.push(performance.now()-started);
   }
+  async function measureVisibleReplay(marker) {
+    const start=performance.now();
+    await page.evaluate(()=>window.ttybeamTestDisconnect());
+    await page.locator("#connectionBadge.is-offline").waitFor();
+    await page.locator("#connectionBadge.is-online").waitFor();
+    await watch(rows,marker,page);
+    const visibleMs=Math.round(performance.now()-start);
+    const visibleBytes=await page.evaluate(()=>window.ttybeamReplayWire.bytes);
+    // The shaped link delivers the largest V1 replay frames well inside
+    // this quiet window; there is no live traffic from the fixture here.
+    await page.waitForFunction(()=>performance.now()-window.ttybeamReplayWire.last >= 300);
+    const {frames,bytes}=await page.evaluate(()=>window.ttybeamReplayWire);
+    return {visible_ms:visibleMs,bytes_at_marker:visibleBytes,total_binary_bytes:bytes,binary_frames:frames};
+  }
+  const replayCases={};
+  if (measureReplay) {
+    await page.keyboard.type("short-burst");
+    await page.keyboard.press("Enter");
+    await watch(rows,"TTYBEAM-SHORT-DONE",page);
+    replayCases.one_short=await measureVisibleReplay("TTYBEAM-SHORT-DONE");
+  }
   const burstStart=performance.now();
   await page.keyboard.type("burst");
   await page.keyboard.press("Enter");
   await watch(rows,"TTYBEAM-BURST-DONE",page);
   const burst=performance.now()-burstStart;
+  if (measureReplay) replayCases.one_large=await measureVisibleReplay("TTYBEAM-BURST-DONE");
   const reconnect=[];
   for(let i=0;i<5;i++){
     const started=performance.now();
@@ -197,7 +234,16 @@ try {
     await mobilePage.waitForFunction(() => document.querySelectorAll(".terminal-mount").length === 2);
     assert.equal(await mobilePage.locator(".session-tab-close").count(),0);
     workspaceNavigation = true;
+    if (measureReplay) {
+      await page.keyboard.type("short-burst");
+      await page.keyboard.press("Enter");
+      await watch(rows,"TTYBEAM-SHORT-DONE",page);
+      replayCases.two_short_selected=await measureVisibleReplay("TTYBEAM-SHORT-DONE");
+      await page.locator("#sessionTabs [role=tab]").first().click();
+      replayCases.two_large_selected=await measureVisibleReplay("TTYBEAM-BURST-DONE");
+    }
   }
+  if (measureReplay) console.log(JSON.stringify({browser_engine:browserName,link_profile:linkProfile,replay_cases:replayCases}));
   const report={browser_engine:browserName, browser:browser.version(), link_profile:linkProfile, startup_ms:Math.round(startup),input_roundtrip:mm(latency),
     burst_payload_bytes:71 * 9000,burst_ms:Math.round(burst),reconnect_and_replay:mm(reconnect),
     mobile_read_only:true, paste_recovery:pasteRecovery, workspace_navigation:workspaceNavigation};

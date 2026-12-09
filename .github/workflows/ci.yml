@@ -190,6 +190,7 @@ jobs:
         env:
           TTYBEAM_BROWSER: ${{ matrix.browser }}
           TTYBEAM_LINK_PROFILE: ${{ matrix.link }}
+          TTYBEAM_REPLAY_PROBE: ${{ matrix.link == 'weak' && '1' || '0' }}
           TTYBEAM_REQUIRE_PASTE: "1"
         run: |
           set -euo pipefail

@@ -577,19 +577,17 @@ func (h *hostSession) sendWorkspaceLocked(viewerID string) error {
 		TTL:      h.ttlSecondsLocked(),
 		Sessions: make([]protocol.SessionInfo, 0, len(h.order)),
 	}
+	replay := make([]*workspaceSession, 0, len(h.order))
 	for _, sid := range h.order {
 		if session := h.sessions[sid]; session != nil && !session.closed {
 			workspace.Sessions = append(workspace.Sessions, session.info())
+			replay = append(replay, session)
 		}
 	}
 	if err := h.sendDirectedOutputJSONLocked(viewerID, workspace); err != nil {
 		return err
 	}
-	for _, info := range workspace.Sessions {
-		session := h.sessions[info.ID]
-		if session == nil {
-			continue
-		}
+	for _, session := range prioritizeShortReplays(replay) {
 		if err := h.sendDirectedOutputJSONLocked(viewerID, h.metaLocked(session)); err != nil {
 			return err
 		}
@@ -600,6 +598,37 @@ func (h *hostSession) sendWorkspaceLocked(viewerID string) error {
 		}
 	}
 	return nil
+}
+
+// prioritizeShortReplays lets small terminals become usable before an earlier
+// long history fills the link. It never changes the workspace tab order or
+// the order of bytes within a terminal. Limit the bytes moved in front of a
+// large terminal so the preferred large terminal cannot be starved.
+func prioritizeShortReplays(sessions []*workspaceSession) []*workspaceSession {
+	firstBulk := -1
+	for i, session := range sessions {
+		if session.ring.Len() >= 4*protocol.SnapshotChunkBytes {
+			firstBulk = i
+			break
+		}
+	}
+	if firstBulk == -1 || firstBulk == len(sessions)-1 {
+		return sessions
+	}
+	priorityBudget := protocol.SnapshotChunkBytes
+	prioritized := make([]*workspaceSession, 0, len(sessions))
+	prioritized = append(prioritized, sessions[:firstBulk]...)
+	remaining := make([]*workspaceSession, 0, len(sessions)-firstBulk)
+	for _, session := range sessions[firstBulk:] {
+		cost := max(1, session.ring.Len())
+		if cost > priorityBudget {
+			remaining = append(remaining, session)
+			continue
+		}
+		priorityBudget -= cost
+		prioritized = append(prioritized, session)
+	}
+	return append(prioritized, remaining...)
 }
 
 func (h *hostSession) metaLocked(session *workspaceSession) protocol.Meta {
