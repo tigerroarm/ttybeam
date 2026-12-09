@@ -187,10 +187,78 @@ jobs:
           test "$installed" = true
           test "$("$tmp/bin/ttybeam" --version)" = "TTYBeam $VERSION"
 
+  bottles:
+    name: Bottle ${{ matrix.bottle_tag }}
+    needs: [validate, publish]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            bottle_tag: arm64_tahoe
+          - runner: macos-26-intel
+            bottle_tag: tahoe
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ttybeam-release-${{ needs.validate.outputs.version }}
+          path: dist
+      - name: Build bottle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.validate.outputs.version }}
+          EXPECTED_TAG: ${{ matrix.bottle_tag }}
+        run: |
+          set -euo pipefail
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          brew tap tigerroarm/tap
+          tap_dir="$(brew --repository tigerroarm/tap)"
+          ./release/homebrew.sh "$VERSION" dist > "$tap_dir/Formula/ttybeam.rb"
+          brew trust --formula tigerroarm/tap/ttybeam
+          brew install --build-bottle tigerroarm/tap/ttybeam
+
+          bottle_dir="$RUNNER_TEMP/bottle"
+          mkdir -p "$bottle_dir"
+          cd "$bottle_dir"
+          brew bottle \
+            --force-core-tap \
+            --no-rebuild \
+            --json \
+            --root-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG" \
+            tigerroarm/tap/ttybeam
+
+          json="$(find . -maxdepth 1 -name '*.bottle.json' -print -quit)"
+          test -n "$json"
+          tag="$(jq -r 'to_entries[0].value.bottle.tags | keys[0]' "$json")"
+          test "$tag" = "$EXPECTED_TAG"
+          sha="$(jq -r --arg tag "$tag" 'to_entries[0].value.bottle.tags[$tag].sha256' "$json")"
+          local_name="$(jq -r --arg tag "$tag" 'to_entries[0].value.bottle.tags[$tag].local_filename' "$json")"
+          remote_name="$(jq -r --arg tag "$tag" 'to_entries[0].value.bottle.tags[$tag].filename' "$json")"
+          test -f "$local_name"
+          cp "$local_name" "$remote_name"
+          printf '%s %s\n' "$tag" "$sha" > bottle-meta.txt
+          gh release upload "$TAG" "$remote_name" --repo "$GITHUB_REPOSITORY" --clobber
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ttybeam-bottle-${{ matrix.bottle_tag }}
+          path: |
+            ${{ runner.temp }}/bottle/*.bottle.json
+            ${{ runner.temp }}/bottle/bottle-meta.txt
+          if-no-files-found: error
+          retention-days: 7
+
   homebrew:
     name: Update Homebrew tap
-    needs: [validate, publish]
-    runs-on: ubuntu-latest
+    needs: [validate, publish, bottles]
+    runs-on: macos-26
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -200,6 +268,11 @@ jobs:
         with:
           name: ttybeam-release-${{ needs.validate.outputs.version }}
           path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ttybeam-bottle-*
+          path: ${{ runner.temp }}/bottles
+          merge-multiple: true
       - name: Check tap token
         id: tap
         env:
@@ -212,13 +285,26 @@ jobs:
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::notice title=Homebrew tap skipped::Set HOMEBREW_TAP_TOKEN to update the tap automatically."
           fi
-      - name: Generate formula
+      - name: Merge bottle metadata
         if: steps.tap.outputs.configured == 'true'
         env:
           VERSION: ${{ needs.validate.outputs.version }}
         run: |
           set -euo pipefail
-          ./release/homebrew.sh "$VERSION" dist > "$RUNNER_TEMP/ttybeam.rb"
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          brew tap tigerroarm/tap
+          tap_dir="$(brew --repository tigerroarm/tap)"
+          ./release/homebrew.sh "$VERSION" dist > "$tap_dir/Formula/ttybeam.rb"
+          brew trust --formula tigerroarm/tap/ttybeam
+
+          found=false
+          for json in "$RUNNER_TEMP"/bottles/*.bottle.json; do
+            test -e "$json" || continue
+            found=true
+            brew bottle --merge --write --no-commit "$json"
+          done
+          test "$found" = true
+          install -m 0644 "$tap_dir/Formula/ttybeam.rb" "$RUNNER_TEMP/ttybeam.rb"
           ruby -c "$RUNNER_TEMP/ttybeam.rb"
       - name: Commit formula
         if: steps.tap.outputs.configured == 'true'

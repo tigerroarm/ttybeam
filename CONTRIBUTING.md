@@ -84,10 +84,11 @@ git push origin v0.2.0
 
 `check-version.sh` verifies the CLI, site, relay, and changelog versions. The release
 workflow reruns tests and static checks, builds four platform archives, verifies checksums,
-publishes a GitHub Release, and installs the published artifact once. To update
-`tigerroarm/homebrew-tap`, set `HOMEBREW_TAP_TOKEN` to a token with write access to that
-repository. Without it, the release still publishes and the Homebrew step is skipped.
-A push to `main` also runs the Pages and relay deployment checks.
+publishes a GitHub Release, builds Homebrew bottles for Apple Silicon and Intel macOS, and
+installs the published artifact once. To update `tigerroarm/homebrew-tap`, set
+`HOMEBREW_TAP_TOKEN` to a token with write access to that repository. Without it, the
+release still publishes, but the tap step is skipped. A push to `main` also runs the Pages
+and relay deployment checks.
 
 ## Security
 

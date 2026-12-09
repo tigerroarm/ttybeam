@@ -80,9 +80,9 @@ git push origin v0.2.0
 
 `check-version.sh` 会核对 CLI、站点、relay 和 CHANGELOG 的版本号。Release workflow
 会重新跑测试和静态检查，构建四个平台包，核对校验和，发布 GitHub
-Release，再用发布出来的安装脚本做一次实际安装。想同步更新
-`tigerroarm/homebrew-tap`，在仓库 secrets 里配置具有 tap 仓库写权限的
-`HOMEBREW_TAP_TOKEN`；没有配置时会跳过 Homebrew 更新，不影响 GitHub Release。
+Release，为 Apple Silicon 和 Intel macOS 构建 Homebrew bottle，再用发布出来的安装脚本
+做一次实际安装。想同步更新 `tigerroarm/homebrew-tap`，在仓库 secrets 里配置具有 tap
+仓库写权限的 `HOMEBREW_TAP_TOKEN`；没有配置时会跳过 tap 更新，不影响 GitHub Release。
 `main` 的 push 还会触发 Pages 和 relay 的部署检查。
 
 ## 安全
