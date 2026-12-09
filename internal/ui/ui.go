@@ -61,12 +61,41 @@ func Render(w io.Writer, info SessionInfo, opts Options) error {
 	fmt.Fprintln(&b)
 	fmt.Fprintf(&b, "  %s\n", paint(opts.Color, green+bold, "━━━  TTYBEAM  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"))
 	fmt.Fprintf(&b, "  %s\n\n", paint(opts.Color, blue, tr(lang,
-		"Open the link to use and control the terminals on this computer.",
-		"打开链接，继续使用和操作这台电脑上的终端。")))
+		"Open the link in a browser on any device. No viewer app or login needed.",
+		"换台电脑或手机，用浏览器打开链接就能继续使用。不用安装查看端，也不用登录。")))
 
 	fmt.Fprintf(&b, "  %s  %s\n",
 		paint(opts.Color, muted, "● "+tr(lang, "session", "会话")),
 		paint(opts.Color, green, tr(lang, "encrypted and online", "已加密上线")))
+
+	if info.Writable && info.WritableURL != "" {
+		fmt.Fprintf(&b, "  %s\n", paint(opts.Color, orange+bold,
+			tr(lang, "Workspace link · writable", "工作区链接 · 可操作")))
+		fmt.Fprintf(&b, "  %s\n", paint(opts.Color, orange, info.WritableURL))
+		fmt.Fprintf(&b, "  %s\n", paint(opts.Color, muted,
+			tr(lang,
+				"Anyone with the full link can control the terminal. Send it only to people you trust.",
+				"拿到完整链接就能操作终端。只发给你信任的人。")))
+		renderReadOnlyAlternative(&b, info.ReadOnlyURL, info.WritableURL, opts.Color, lang)
+	} else {
+		fmt.Fprintf(&b, "  %s\n", paint(opts.Color, blue+bold, tr(lang, "Read-only link", "只读链接")))
+		fmt.Fprintf(&b, "  %s\n", paint(opts.Color, green, info.URL))
+		fmt.Fprintf(&b, "  %s\n", paint(opts.Color, muted,
+			tr(lang,
+				"This link can only watch. To allow remote control, restart without --read-only.",
+				"当前链接只能看；需要远程操作时，重启并去掉 --read-only。")))
+	}
+
+	if opts.ShowQR {
+		fmt.Fprintln(&b)
+		fmt.Fprintf(&b, "  %s\n", paint(opts.Color, muted, qrLabel("workspace", info.Writable && info.WritableURL != "", lang)))
+		if err := renderQR(&b, info.URL); err != nil {
+			fmt.Fprintf(&b, "  %s\n", paint(opts.Color, muted,
+				tr(lang, "Could not draw the QR code. Copy the link above.", "二维码生成失败，请直接复制上面的链接。")))
+		}
+	}
+
+	fmt.Fprintln(&b)
 	fmt.Fprintf(&b, "  %s  %s\n", label(opts.Color, tr(lang, "Room", "房间")), info.RoomID)
 	fmt.Fprintf(&b, "  %s  %s\n", label(opts.Color, tr(lang, "Host", "主机")), info.HostName)
 	fmt.Fprintf(&b, "  %s  %s\n", label(opts.Color, tr(lang, "Relay", "中继")), info.Relay)
@@ -79,34 +108,6 @@ func Render(w io.Writer, info SessionInfo, opts Options) error {
 		label(opts.Color, tr(lang, "Input", "输入")),
 		inputMode(info, opts.Color, lang),
 	)
-
-	if info.Writable && info.WritableURL != "" {
-		fmt.Fprintf(&b, "  %s\n", paint(opts.Color, orange+bold,
-			tr(lang, "Workspace link · writable", "工作区链接 · 可操作")))
-		fmt.Fprintf(&b, "  %s\n", paint(opts.Color, orange, info.WritableURL))
-		fmt.Fprintf(&b, "  %s\n", paint(opts.Color, muted,
-			tr(lang,
-				"Anyone with the full link can control the terminal. Send it only to people you trust.",
-				"拿到完整链接就能操作终端。只发给你信任的人。")))
-	} else {
-		fmt.Fprintf(&b, "  %s\n", paint(opts.Color, blue+bold, tr(lang, "Read-only link", "只读链接")))
-		fmt.Fprintf(&b, "  %s\n", paint(opts.Color, green, info.URL))
-		fmt.Fprintf(&b, "  %s\n", paint(opts.Color, muted,
-			tr(lang,
-				"This link can only watch. To allow remote control, restart without --read-only.",
-				"当前链接只能看；需要远程操作时，重启并去掉 --read-only。")))
-	}
-
-	if opts.ShowQR {
-		fmt.Fprintln(&b)
-		fmt.Fprintf(&b, "  %s\n", paint(opts.Color, muted, tr(lang, "Scan to open on your phone", "手机扫码进入工作区")))
-		if err := renderQR(&b, info.URL); err != nil {
-			fmt.Fprintf(&b, "  %s\n", paint(opts.Color, muted,
-				tr(lang, "Could not draw the QR code. Copy the link above.", "二维码生成失败，请直接复制上面的链接。")))
-		}
-	}
-
-	fmt.Fprintln(&b)
 	fmt.Fprintf(&b, "  %s\n", paint(opts.Color, muted,
 		tr(lang,
 			"End locally: Ctrl-] · or exit the shared shell",
@@ -165,18 +166,21 @@ func RenderWave(w io.Writer, info WaveInfo, opts Options) error {
 				tr(lang, "switch and watch, but no input", "可以切换和查看，不能输入")))
 	}
 	fmt.Fprintf(&b, "  %s\n", paint(opts.Color, orange, link))
+	if info.Writable {
+		renderReadOnlyAlternative(&b, info.ReadOnlyURL, link, opts.Color, lang)
+	}
 	fmt.Fprintln(&b)
 	fmt.Fprintf(&b, "  %s\n", paint(opts.Color, muted,
 		tr(lang, "Open it in Wave on another device:", "在另一台设备的 Wave 里运行：")))
 	fmt.Fprintf(&b, "  ttybeam wave join %s\n", paint(opts.Color, green, shQuote(link)))
 	fmt.Fprintf(&b, "  %s\n", paint(opts.Color, muted,
 		tr(lang,
-			"This opens a TTYBeam web pane next to the current tab. You can also open the link in a browser.",
-			"它会在当前标签页旁边打开一个可操作的 TTYBeam 面板。也可以直接在浏览器打开链接。")))
+			"Or open the link in any device’s browser, without installing Wave.",
+			"也可以在任意设备的浏览器打开链接，不用安装 Wave。")))
 
 	if opts.ShowQR {
 		fmt.Fprintln(&b)
-		fmt.Fprintf(&b, "  %s\n", paint(opts.Color, muted, tr(lang, "Scan to open on your phone", "手机扫码进入")))
+		fmt.Fprintf(&b, "  %s\n", paint(opts.Color, muted, qrLabel("pane", info.Writable, lang)))
 		if err := renderQR(&b, link); err != nil {
 			fmt.Fprintf(&b, "  %s\n", paint(opts.Color, muted,
 				tr(lang, "Could not draw the QR code. Copy the link above.", "二维码生成失败，请复制上面的链接。")))
@@ -191,6 +195,26 @@ func RenderWave(w io.Writer, info WaveInfo, opts Options) error {
 	fmt.Fprintln(&b)
 	_, err := io.WriteString(w, b.String())
 	return err
+}
+
+func renderReadOnlyAlternative(w io.Writer, readOnly, writable string, color bool, lang string) {
+	if readOnly == "" || readOnly == writable {
+		return
+	}
+	fmt.Fprintln(w)
+	fmt.Fprintf(w, "  %s\n", paint(color, blue+bold,
+		tr(lang, "Read-only link · share this when others only need to watch", "只读链接 · 只给别人看时发这条")))
+	fmt.Fprintf(w, "  %s\n", paint(color, green, readOnly))
+}
+
+func qrLabel(target string, writable bool, lang string) string {
+	if writable {
+		return tr(lang, "Scan on your phone · writable QR, same as the control link", "手机扫码 · 可操作二维码，权限与控制链接相同")
+	}
+	if target == "pane" {
+		return tr(lang, "Scan on your phone · read-only pane", "手机扫码 · 只读面板")
+	}
+	return tr(lang, "Scan on your phone · read-only workspace", "手机扫码 · 只读工作区")
 }
 
 func shortID(id string) string {

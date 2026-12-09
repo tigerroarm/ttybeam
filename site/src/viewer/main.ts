@@ -25,6 +25,9 @@ import {
   type ViewerSession,
   type WorkspaceSessionSummary,
 } from "./protocol";
+import { reconnectDelayMs, RELAY_HANDSHAKE_TIMEOUT_MS, WORKSPACE_HANDSHAKE_TIMEOUT_MS } from "./connection-policy";
+import { parsePastedShareLink } from "./share-link";
+import { TerminalOutput } from "./terminal-output";
 import { applyStaticViewerLocale, detectViewerLocale, viewerText } from "./i18n";
 
 type ConnectionKind = "connecting" | "online" | "offline" | "error" | "ended";
@@ -49,9 +52,9 @@ interface SessionView {
   terminal: Terminal;
   fitAddon: FitAddon;
   snapshotAssembler: SnapshotAssembler;
+  output: TerminalOutput;
 }
 
-const reconnectDelays = [3_000, 5_000, 8_000, 13_000, 20_000];
 const quickKeyValues: Record<string, string> = {
   esc: "\u001b",
   tab: "\t",
@@ -131,6 +134,11 @@ const elements = {
   overlayText: byId<HTMLElement>("overlayText"),
   overlayHint: byId<HTMLElement>("overlayHint"),
   retryButton: byId<HTMLButtonElement>("retryButton"),
+  pastePanel: byId<HTMLDivElement>("pasteSharePanel"),
+  pasteInput: byId<HTMLInputElement>("pasteShareInput"),
+  pasteLabel: byId<HTMLLabelElement>("pasteShareLabel"),
+  pasteOpen: byId<HTMLButtonElement>("pasteShareOpen"),
+  pasteError: byId<HTMLParagraphElement>("pasteShareError"),
   reconnectStatus: byId<HTMLElement>("reconnectStatus"),
   copySelection: byId<HTMLButtonElement>("copySelection"),
   mobileInputUi: byId<HTMLElement>("mobileInputUi"),
@@ -150,7 +158,6 @@ const elements = {
 
 const sessionViews = new Map<string, SessionView>();
 let activeView: SessionView | null = null;
-let hostWritable = false;
 
 startViewer();
 
@@ -177,10 +184,47 @@ function startViewer(): void {
 
   if (!sessionResult.ok) {
     renderSessionError(sessionResult.error);
+    offerPasteRecovery();
     return;
   }
 
-  void boot(sessionResult.session).catch((error: unknown) => {
+  connectViewer(sessionResult.session);
+}
+
+function offerPasteRecovery(): void {
+  elements.pastePanel.hidden = false;
+  elements.pasteLabel.textContent = t("Paste the original share link", "粘贴原分享链接");
+  elements.pasteOpen.textContent = t("Open workspace", "打开工作区");
+  const recover = () => {
+    const result = parsePastedShareLink(elements.pasteInput.value, window.location.origin);
+    elements.pasteInput.value = "";
+    if (!result.ok) {
+      elements.pasteError.textContent = result.error === "different_viewer"
+        ? t("This link uses a different viewer. Open it directly in your browser.", "这条链接使用另一个查看页，请在浏览器中直接打开原链接。")
+        : t("Paste the complete link, including the part after #.", "请粘贴完整链接，包括 # 后面的内容。");
+      elements.pasteInput.focus();
+      return;
+    }
+    elements.pastePanel.hidden = true;
+    elements.pasteError.textContent = "";
+    try {
+      window.history.replaceState(null, "", result.pathname + result.search);
+    } catch {
+      // The pasted key stays in memory even when a WebView rejects replaceState.
+    }
+    connectViewer(result.session);
+  };
+  elements.pasteOpen.addEventListener("click", recover);
+  elements.pasteInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      recover();
+    }
+  });
+}
+
+function connectViewer(session: ViewerSession): void {
+  void boot(session).catch((error: unknown) => {
     const message = error instanceof Error ? error.message : t("Unknown error", "未知错误");
     renderFatal(
       t("Viewer failed to start", "查看页启动失败"),
@@ -244,6 +288,7 @@ function applyPermissionUI(writable: boolean): void {
 
 function clearGlobalSessionViews(): void {
   for (const view of sessionViews.values()) {
+    view.output.dispose();
     view.terminal.dispose();
     view.mount.remove();
   }
@@ -324,7 +369,7 @@ async function boot(session: ViewerSession): Promise<void> {
     ready: false,
     ended: false,
     hasWorkspace: false,
-    hostAllowsInput: true,
+    hostAllowsInput: false,
     paused: false,
   };
   let socket: WebSocket | null = null;
@@ -332,6 +377,7 @@ async function boot(session: ViewerSession): Promise<void> {
   let reconnectTimer: number | undefined;
   let toastTimer: number | undefined;
   let reconnectAttempt = 0;
+  let previouslyUsable = false;
   let connectGeneration = 0;
   let viewerId: string | null = null;
   let nextInputSeq = 0n;
@@ -360,7 +406,7 @@ async function boot(session: ViewerSession): Promise<void> {
   });
 
   window.addEventListener("online", () => {
-    if (!state.ready && !state.ended && !state.paused) {
+    if (!socket && !state.ended && !state.paused) {
       clearReconnectTimer();
       connect();
     }
@@ -484,9 +530,10 @@ async function boot(session: ViewerSession): Promise<void> {
       terminal,
       fitAddon,
       snapshotAssembler: new SnapshotAssembler(),
+      output: new TerminalOutput((bytes, done) => terminal.write(bytes, done)),
     };
     sessionViews.set(id, view);
-    if (writable && hostWritable) {
+    if (writable && state.hostAllowsInput) {
       elements.mobileInputUi.hidden = false;
     }
     terminal.resize(view.cols, view.rows);
@@ -524,7 +571,8 @@ async function boot(session: ViewerSession): Promise<void> {
     let index = 1;
     for (const view of sessionViews.values()) {
       const tabWrap = document.createElement("div");
-      tabWrap.className = view.closable ? "session-tab-wrap has-close" : "session-tab-wrap";
+      const showClose = view.closable && writable && state.hostAllowsInput;
+      tabWrap.className = showClose ? "session-tab-wrap has-close" : "session-tab-wrap";
 
       const tab = document.createElement("button");
       tab.type = "button";
@@ -554,7 +602,7 @@ async function boot(session: ViewerSession): Promise<void> {
       });
       tabWrap.appendChild(tab);
 
-      if (view.closable) {
+      if (showClose) {
         const close = document.createElement("button");
         close.type = "button";
         close.className = "session-tab-close";
@@ -587,6 +635,7 @@ async function boot(session: ViewerSession): Promise<void> {
       return;
     }
     const wasActive = activeView?.id === id;
+    view.output.dispose();
     view.terminal.dispose();
     view.mount.remove();
     sessionViews.delete(id);
@@ -688,9 +737,10 @@ async function boot(session: ViewerSession): Promise<void> {
   function canUseRemoteInput(): boolean {
     return (
       writable &&
-      hostWritable &&
       state.ready &&
+      state.hasWorkspace &&
       !state.ended &&
+      !state.paused &&
       state.hostAllowsInput &&
       socket?.readyState === WebSocket.OPEN &&
       Boolean(keys.inputKey)
@@ -714,7 +764,12 @@ async function boot(session: ViewerSession): Promise<void> {
     elements.imeSendEnter.disabled = !available;
     elements.imeNewline.disabled = !available;
     elements.terminalShell.dataset.input = available ? "enabled" : "disabled";
-    elements.newSession.disabled = !canUseRemoteInput();
+    const canWrite = canUseRemoteInput();
+    elements.newSession.disabled = !canWrite;
+    for (const button of elements.sessionTabs.querySelectorAll<HTMLButtonElement>(".session-tab-close")) {
+      button.disabled = !canWrite;
+    }
+    if (activeView) activeView.terminal.options.disableStdin = !available;
   }
 
   function connect(): void {
@@ -729,14 +784,16 @@ async function boot(session: ViewerSession): Promise<void> {
     const generation = connectGeneration;
     viewerId = null;
     nextInputSeq = 0n;
+    frameQueue = Promise.resolve();
+    inputQueue = Promise.resolve();
     state.ready = false;
     state.hasWorkspace = false;
-    state.hostAllowsInput = true;
+    state.hostAllowsInput = false;
     decryptFailureShown = false;
     updateInputAvailability();
     setConnection("connecting", t("Connecting", "正在连接"));
     elements.reconnectStatus.textContent = t("Opening WebSocket", "正在建立 WebSocket");
-    showOverlay(
+    if (!previouslyUsable || sessionViews.size === 0) showOverlay(
       t("SECURE WORKSPACE", "加密工作区"),
       t("Connecting…", "正在连接…"),
       t(
@@ -749,17 +806,13 @@ async function boot(session: ViewerSession): Promise<void> {
       ),
       false,
     );
+    else hideOverlay();
 
     const ws = new WebSocket(relayUrl);
     socket = ws;
     ws.binaryType = "arraybuffer";
 
-    handshakeTimer = window.setTimeout(() => {
-      if (generation !== connectGeneration || socket !== ws || state.ready) {
-        return;
-      }
-      ws.close();
-    }, 8_000);
+    startHandshakeTimer(ws, RELAY_HANDSHAKE_TIMEOUT_MS);
 
     ws.onopen = () => {
       if (generation !== connectGeneration || socket !== ws) {
@@ -793,10 +846,10 @@ async function boot(session: ViewerSession): Promise<void> {
     };
 
     ws.onclose = () => {
-      clearHandshakeTimer();
       if (generation !== connectGeneration || socket !== ws) {
         return;
       }
+      clearHandshakeTimer();
       socket = null;
       state.ready = false;
       updateInputAvailability();
@@ -863,13 +916,8 @@ async function boot(session: ViewerSession): Promise<void> {
       viewerId = assignedViewerId;
       nextInputSeq = 0n;
       state.ready = true;
-      reconnectAttempt = 0;
-      clearHandshakeTimer();
-      setConnection(
-        "online",
-        writable ? t("Connected · writable", "已连接 · 可操作") : t("Connected · read-only", "已连接 · 只读"),
-      );
-      elements.reconnectStatus.textContent = t("Receiving workspace", "正在接收工作区");
+      if (socket) startHandshakeTimer(socket, WORKSPACE_HANDSHAKE_TIMEOUT_MS);
+      elements.reconnectStatus.textContent = t("Waiting for the host", "正在等待源电脑");
       updateInputAvailability();
       return;
     }
@@ -886,8 +934,7 @@ async function boot(session: ViewerSession): Promise<void> {
 
     if (message.t === "error") {
       const code = typeof message.code === "string" ? message.code : "unknown";
-      const serverMessage = typeof message.message === "string" ? message.message : "";
-      pauseForRelayError(code, serverMessage);
+      pauseForRelayError(code);
     }
   }
 
@@ -987,13 +1034,17 @@ async function boot(session: ViewerSession): Promise<void> {
         return;
       }
       if (result.seq === 0) {
+        await view.output.flush();
+        if (generation !== connectGeneration) return;
         view.terminal.reset();
       }
-      if (result.bytes.byteLength > 0) {
-        await writeTerminal(view, result.bytes);
-      }
-      if (result.kind === "complete" && activeView?.id === sid) {
-        elements.reconnectStatus.textContent = t("Replay complete · live output", "回放完成 · 实时输出");
+      const backpressure = view.output.enqueue(result.bytes);
+      if (backpressure) await backpressure;
+      if (result.kind === "complete") {
+        await view.output.flush();
+        if (generation === connectGeneration && activeView?.id === sid) {
+          elements.reconnectStatus.textContent = t("Replay complete · live output", "回放完成 · 实时输出");
+        }
       }
       return;
     }
@@ -1006,9 +1057,8 @@ async function boot(session: ViewerSession): Promise<void> {
       }
       try {
         const bytes = decodeBase64(payload.d);
-        if (bytes.byteLength > 0) {
-          await writeTerminal(view, bytes);
-        }
+        const backpressure = view.output.enqueue(bytes);
+        if (backpressure) await backpressure;
       } catch {
         showToast(t("Ignored malformed terminal output.", "收到格式错误的终端输出，已忽略。"), "error");
       }
@@ -1019,6 +1069,8 @@ async function boot(session: ViewerSession): Promise<void> {
       const sid = typeof payload.sid === "string" ? payload.sid : "";
       const view = sessionViews.get(sid);
       if (view) {
+        await view.output.flush();
+        if (generation !== connectGeneration) return;
         view.exited = true;
         const code = typeof payload.code === "number" ? payload.code : null;
         showToast(
@@ -1035,12 +1087,19 @@ async function boot(session: ViewerSession): Promise<void> {
   function loadWorkspace(payload: HostFrame): void {
     const writableHost = payload.writable === true;
     const sessions = Array.isArray(payload.sessions) ? payload.sessions : [];
+    const previousActiveId = activeView?.id;
     clearSessionViews();
-    hostWritable = writableHost;
     state.hostAllowsInput = writableHost;
     state.hasWorkspace = true;
     state.ready = true;
-    applyPermissionUI(writable);
+    previouslyUsable = true;
+    reconnectAttempt = 0;
+    clearHandshakeTimer();
+    const canWrite = writable && writableHost;
+    applyPermissionUI(canWrite);
+    setConnection("online", canWrite
+      ? t("Connected · writable", "已连接 · 可操作")
+      : t("Connected · read-only", "已连接 · 只读"));
 
     for (const raw of sessions) {
       if (!raw || typeof raw !== "object") {
@@ -1063,7 +1122,8 @@ async function boot(session: ViewerSession): Promise<void> {
     if (sessionViews.size > 0) {
       hideOverlay();
       elements.mobileInputUi.hidden = !(writable && writableHost);
-      activeView = activeView ?? (sessionViews.values().next().value as SessionView | undefined) ?? null;
+      activeView = (previousActiveId ? sessionViews.get(previousActiveId) : undefined)
+        ?? activeView ?? sessionViews.values().next().value ?? null;
       if (activeView) {
         activateSession(activeView.id);
       }
@@ -1156,8 +1216,13 @@ async function boot(session: ViewerSession): Promise<void> {
       view.rows = rows;
       view.terminal.resize(cols, rows);
     }
-    state.hostAllowsInput = payload.writable !== false;
-    hostWritable = state.hostAllowsInput;
+    // Only the authenticated workspace frame can grant input. Per-terminal
+    // metadata may withdraw that permission, never widen it.
+    if (payload.writable === false && state.hostAllowsInput) {
+      state.hostAllowsInput = false;
+      applyPermissionUI(false);
+      setConnection("online", t("Connected · read-only", "已连接 · 只读"));
+    }
     if (typeof payload.title === "string" && payload.title.trim()) {
       view.title = payload.title.trim().slice(0, 160);
     }
@@ -1180,12 +1245,6 @@ async function boot(session: ViewerSession): Promise<void> {
       showToast(t("The source computer does not allow remote input.", "源电脑没有开放远程输入。"), "error");
     }
     updateInputAvailability();
-  }
-
-  function writeTerminal(view: SessionView, bytes: Uint8Array): Promise<void> {
-    return new Promise((resolve) => {
-      view.terminal.write(bytes, resolve);
-    });
   }
 
   function showSnapshotWarning(result: SnapshotAcceptResult): void {
@@ -1438,12 +1497,12 @@ async function boot(session: ViewerSession): Promise<void> {
   }
 
   function scheduleReconnect(): void {
-    const delay = reconnectDelays[Math.min(reconnectAttempt, reconnectDelays.length - 1)];
+    const delay = reconnectDelayMs(reconnectAttempt, previouslyUsable, Math.random());
     reconnectAttempt += 1;
     setConnection("offline", t("Connection lost", "连接已断开"));
     updateInputAvailability();
     elements.overlay.classList.remove("has-error");
-    showOverlay(
+    if (!previouslyUsable) showOverlay(
       t("CONNECTION LOST", "连接已断开"),
       t("Connection lost", "连接已断开"),
       t(
@@ -1456,15 +1515,14 @@ async function boot(session: ViewerSession): Promise<void> {
       ),
       true,
     );
-    elements.reconnectStatus.textContent = t(
-      `Reconnecting in ${Math.round(delay / 1_000)}s`,
-      `${Math.round(delay / 1_000)} 秒后重连`,
-    );
+    elements.reconnectStatus.textContent = delay < 1_000
+      ? t("Reconnecting…", "正在重连…")
+      : t(`Reconnecting in ${Math.ceil(delay / 1_000)}s`, `${Math.ceil(delay / 1_000)} 秒后重连`);
     clearReconnectTimer();
     reconnectTimer = window.setTimeout(connect, delay);
   }
 
-  function pauseForRelayError(code: string, serverMessage: string): void {
+  function pauseForRelayError(code: string): void {
     state.ready = false;
     state.paused = true;
     updateInputAvailability();
@@ -1474,12 +1532,12 @@ async function boot(session: ViewerSession): Promise<void> {
         "这个工作区的连接数满了（协议上限 8 个）。",
       ),
       room_not_found: t(
-        "The relay cannot find this room. The source computer may have ended the share.",
-        "relay 上找不到这个房间，源电脑可能已经结束分享。",
+        "The host may have stopped sharing, or this link may have expired.",
+        "源电脑可能已停止分享，或者链接过期了。",
       ),
       auth_failed: t(
-        "The relay rejected the authentication hash. The link may be damaged or belong to another session.",
-        "relay 拒绝了认证哈希。链接可能损坏，或者来自另一场会话。",
+        "This link is incomplete or does not belong to the current share.",
+        "这条链接可能不完整，或不属于现在的这次分享。",
       ),
       invalid_hello: t(
         "The relay rejected this page's handshake.",
@@ -1487,20 +1545,33 @@ async function boot(session: ViewerSession): Promise<void> {
       ),
       invalid_frame: t("The relay rejected a connection frame.", "relay 拒绝了某个连接帧。"),
     };
-    const text =
-      messages[code] ??
-      (serverMessage || t("The relay returned an unknown error.", "relay 返回了一个无法识别的错误。"));
-    rejectConnection(t(`Relay error · ${code}`, `relay 错误 · ${code}`), text);
+    const text = Object.hasOwn(messages, code)
+      ? messages[code]
+      : t("The connection ended before the workspace opened.", "工作区打开前，连接已中止。");
+    const title = code === "room_not_found"
+      ? t("This share is no longer available", "这次分享已不可用")
+      : code === "room_full"
+        ? t("This workspace is full", "工作区连接数已满")
+        : t("Could not connect to the workspace", "未能连接工作区");
+    const hint = code === "room_not_found" || code === "auth_failed"
+      ? t("Ask the host for a fresh link and open it in this browser.", "请让源电脑重新分享，再用当前浏览器打开新链接。")
+      : t("Try again in a moment. If it persists, ask the host to check the share.", "稍后重试。如果仍无法连接，请让源电脑检查分享。");
+    rejectConnection(title, text, hint);
   }
 
-  function rejectConnection(title: string, text: string): void {
+  function rejectConnection(title: string, text: string, hint = t(
+    "Reopen the original share link or ask the host to start a new share.",
+    "请重新打开原分享链接，或让源电脑重新分享。",
+  )): void {
+    clearHandshakeTimer();
+    clearReconnectTimer();
     setConnection("error", t("Connection failed", "连接失败"));
     elements.overlay.classList.add("has-error");
     showOverlay(
       t("RELAY ERROR", "中转服务错误"),
       title,
       text,
-      t("Check the relay address, or retry later.", "检查 relay 地址，或者稍后重试。"),
+      hint,
       true,
     );
     elements.reconnectStatus.textContent = t("Waiting for a manual retry", "等待手动重试");
@@ -1545,6 +1616,13 @@ async function boot(session: ViewerSession): Promise<void> {
     if (current.readyState === WebSocket.OPEN || current.readyState === WebSocket.CONNECTING) {
       current.close();
     }
+  }
+
+  function startHandshakeTimer(ws: WebSocket, timeout: number): void {
+    clearHandshakeTimer();
+    handshakeTimer = window.setTimeout(() => {
+      if (socket === ws && !state.hasWorkspace) ws.close();
+    }, timeout);
   }
 
   function clearHandshakeTimer(): void {

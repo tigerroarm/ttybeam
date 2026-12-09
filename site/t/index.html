@@ -141,6 +141,13 @@
                   <svg class="icon"><use href="#icon-refresh" /></svg>
                   <span data-i18n="overlay.retry">Retry now</span>
                 </button>
+                <div class="paste-share" id="pasteSharePanel" hidden>
+                  <label id="pasteShareLabel" for="pasteShareInput">Paste the original share link</label>
+                  <input id="pasteShareInput" type="password" autocomplete="off" spellcheck="false"
+                    inputmode="url" autocapitalize="none" aria-describedby="pasteShareError" />
+                  <button class="retry-button" id="pasteShareOpen" type="button">Open workspace</button>
+                  <p id="pasteShareError" role="status"></p>
+                </div>
                 <p class="overlay-hint" id="overlayHint" data-i18n="overlay.hint">
                   The key stays in this page's memory and never goes to the page server. Reloading
                   requires the original link.
