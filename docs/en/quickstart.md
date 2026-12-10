@@ -152,6 +152,8 @@ The public relay may be slow or blocked in mainland China. A self-hosted relay o
 
 The full link must include `#k=...`. Chat clients and document editors sometimes truncate the part after `#`.
 
+If you get a missing-key screen after refreshing, paste the complete original link into the page. It is not stored or sent to the website. A link targeting a different viewer must be opened directly in the browser.
+
 ### The viewer cannot connect to the relay
 
 Check that the host and viewer use the same relay. For a self-hosted viewer, also check `window.TTYBEAM_RELAY` in `site/public/config.js`.

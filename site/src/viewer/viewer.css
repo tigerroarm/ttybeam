@@ -835,6 +835,46 @@ textarea {
   height: 12px;
 }
 
+.paste-share {
+  display: grid;
+  gap: 10px;
+  margin: 18px auto 0;
+  max-width: 420px;
+  text-align: left;
+}
+
+.paste-share label {
+  color: var(--green-soft);
+  font-size: 13px;
+}
+
+.paste-share input {
+  min-height: 44px;
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid rgba(124, 255, 178, 0.3);
+  border-radius: 8px;
+  background: #0d1410;
+  color: #e7f2eb;
+  font: inherit;
+}
+
+.paste-share .retry-button {
+  justify-self: start;
+  min-height: 44px;
+  margin-top: 0;
+}
+
+.paste-share [role="status"] {
+  margin: 0;
+  font-size: 13px;
+  color: #ffb2a6;
+}
+
+.paste-share [role="status"]:empty {
+  display: none;
+}
+
 .terminal-footer {
   display: flex;
   min-height: 32px;

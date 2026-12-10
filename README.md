@@ -12,7 +12,7 @@ ttybeam --shell zsh     # choose the shell for the whole workspace
 ttybeam share -- fish   # run any command instead
 ```
 
-Open the printed link on another computer or phone. Shares are writable by default: the viewer can type, switch terminals, and start more shells. The host process must stay running; stop it or let the share expire, and the link stops working.
+On another computer or phone, open the control link in your browser. No viewer app or sign-in is needed. The CLI also prints a separate read-only link for people who only need to watch. The host process must stay running; stop it or let the share expire, and the link stops working.
 
 <p align="center">
   <img src="site/public/brand/og.png" alt="TTYBeam terminal workspace in a browser" width="100%">

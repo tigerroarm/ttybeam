@@ -21,7 +21,7 @@ func TestRenderChineseDashboard(t *testing.T) {
 		t.Fatalf("Render: %v", err)
 	}
 	rendered := out.String()
-	for _, want := range []string{"TTYBEAM", "继续使用和操作", "中继", "只读链接", "30 分钟", info.ReadOnlyURL} {
+	for _, want := range []string{"TTYBEAM", "不用安装查看端", "中继", "只读链接", "30 分钟", info.ReadOnlyURL} {
 		if !strings.Contains(rendered, want) {
 			t.Fatalf("render missing %q:\n%s", want, rendered)
 		}
@@ -50,7 +50,7 @@ func TestWritableWarningAndQR(t *testing.T) {
 		t.Fatalf("Render: %v", err)
 	}
 	rendered := out.String()
-	for _, want := range []string{"工作区链接 · 可操作", "只发给你信任的人", "手机扫码", "█"} {
+	for _, want := range []string{"工作区链接 · 可操作", "只发给你信任的人", "只读链接 · 只给别人看时发这条", "可操作二维码", "\n  " + info.ReadOnlyURL + "\n", "█"} {
 		if !strings.Contains(rendered, want) {
 			t.Fatalf("render missing %q", want)
 		}

@@ -262,6 +262,10 @@ joins or reconnects:
 3. For each session, it sends only that viewer snapshot chunks (`0x03`).
 4. Live output continues as `0x01` broadcasts; the encrypted `sid` selects the session.
 
+The workspace list determines tab order, not the order in which each terminal's replay is
+sent. A host may send a small terminal's replay before another terminal's large history.
+Within each terminal, metadata precedes its replay and chunk indexes remain consecutive.
+
 The host serializes "directed workspace + meta + snapshot" and live broadcast through the
 same send lock. The relay preserves WebSocket write order to one target. A new viewer
 therefore finishes the directed workspace and all session replay before receiving frames
