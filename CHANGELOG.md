@@ -5,6 +5,14 @@ English | [Chinese](CHANGELOG.zh-CN.md)
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2026-12-10
+
+### Fixed
+
+- Wait for the host workspace to be ready, and keep the active terminal when reconnecting.
+- Keep terminal output responsive during large bursts and show short terminal histories sooner on slow links.
+- Make control and read-only links easier to distinguish and recover a missing link fragment without storing the key.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added
