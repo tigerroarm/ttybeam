@@ -27,7 +27,7 @@ import {
 } from "./protocol";
 import { reconnectDelayMs, RELAY_HANDSHAKE_TIMEOUT_MS, WORKSPACE_HANDSHAKE_TIMEOUT_MS } from "./connection-policy";
 import { parsePastedShareLink } from "./share-link";
-import { TerminalOutput } from "./terminal-output";
+import { resizeTerminalAfterOutput, TerminalOutput } from "./terminal-output";
 import { applyStaticViewerLocale, detectViewerLocale, viewerText } from "./i18n";
 
 type ConnectionKind = "connecting" | "online" | "offline" | "error" | "ended";
@@ -1018,7 +1018,7 @@ async function boot(session: ViewerSession): Promise<void> {
     }
 
     if (payload.t === "meta") {
-      handleSessionMeta(payload);
+      await handleSessionMeta(payload, generation);
       return;
     }
 
@@ -1190,7 +1190,7 @@ async function boot(session: ViewerSession): Promise<void> {
     }
   }
 
-  function handleSessionMeta(payload: HostFrame): void {
+  async function handleSessionMeta(payload: HostFrame, generation: number): Promise<void> {
     const sid = typeof payload.sid === "string" ? payload.sid : "";
     if (!isWorkspaceSessionId(sid)) {
       return;
@@ -1212,9 +1212,12 @@ async function boot(session: ViewerSession): Promise<void> {
     const cols = Number(payload.cols);
     const rows = Number(payload.rows);
     if (Number.isInteger(cols) && Number.isInteger(rows) && cols >= 10 && rows >= 3) {
+      const currentView = view;
+      const isCurrent = () => generation === connectGeneration && sessionViews.get(sid) === currentView;
+      await resizeTerminalAfterOutput(view.terminal, view.output, cols, rows, isCurrent);
+      if (!isCurrent()) return;
       view.cols = cols;
       view.rows = rows;
-      view.terminal.resize(cols, rows);
     }
     // Only the authenticated workspace frame can grant input. Per-terminal
     // metadata may withdraw that permission, never widen it.
