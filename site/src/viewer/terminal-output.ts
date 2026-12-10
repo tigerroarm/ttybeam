@@ -88,3 +88,17 @@ export class TerminalOutput {
     for (const done of this.waiters.splice(0)) done();
   }
 }
+
+// xterm applies resize synchronously but parses writes asynchronously.
+// Drain only on an actual resize so metadata cannot split a pending batch.
+export async function resizeTerminalAfterOutput(
+  terminal: { cols: number; rows: number; resize(cols: number, rows: number): void },
+  output: TerminalOutput,
+  cols: number,
+  rows: number,
+  isCurrent: () => boolean,
+): Promise<void> {
+  if (cols === terminal.cols && rows === terminal.rows) return;
+  await output.flush();
+  if (isCurrent()) terminal.resize(cols, rows);
+}
