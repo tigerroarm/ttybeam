@@ -8,6 +8,8 @@ name: Release
 #
 on:
   push:
+    branches: [main]
+    paths: ["release/version.txt"]
     tags:
       - "v*"
 
@@ -15,28 +17,42 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref_name }}
+  group: ttybeam-release
   cancel-in-progress: false
 
 jobs:
   validate:
+    if: github.repository == 'tigerroarm/ttybeam'
     name: Validate tag
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Validate semantic version tag
         id: version
         env:
-          TAG: ${{ github.ref_name }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
           set -euo pipefail
+          if [ "$REF_TYPE" = tag ]; then
+            TAG="$REF_NAME"
+          elif [ "$REF_NAME" = main ]; then
+            TAG="$(cat release/version.txt)"
+          else
+            exit 1
+          fi
           if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
             echo "::error::Release tags must use vMAJOR.MINOR.PATCH form: $TAG"
             exit 1
           fi
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          ./release/check-version.sh "${TAG#v}"
+          printf 'version=%s\ntag=%s\n' "${TAG#v}" "$TAG" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build release assets
@@ -102,10 +118,36 @@ jobs:
         run: |
           set -euo pipefail
           ./release/verify.sh "$VERSION" dist
+      - name: Ensure release tag points to the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.validate.outputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          remote_tag_sha() {
+            git ls-remote --exit-code origin "refs/tags/$TAG" "refs/tags/$TAG^{}" \
+              | awk -v tag="refs/tags/$TAG" '
+                  $2 == tag { direct = $1 }
+                  $2 == tag "^{}" { peeled = $1 }
+                  END { print (peeled ? peeled : direct) }'
+          }
+          if found="$(remote_tag_sha)"; then
+            test "$found" = "$GITHUB_SHA"
+          else
+            status=$?
+            # git ls-remote returns 2 for no match; never create a tag on a network error.
+            test "$status" = 2
+            test "$REF_TYPE" = branch
+            test "$GITHUB_REF" = refs/heads/main
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" >/dev/null
+            test "$(remote_tag_sha)" = "$GITHUB_SHA"
+          fi
       - name: Stage GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.validate.outputs.tag }}
           VERSION: ${{ needs.validate.outputs.version }}
         run: |
           set -euo pipefail
@@ -128,7 +170,7 @@ jobs:
       - name: Verify release assets
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.validate.outputs.tag }}
           VERSION: ${{ needs.validate.outputs.version }}
         run: |
           set -euo pipefail
@@ -152,7 +194,7 @@ jobs:
       - name: Publish verified release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.validate.outputs.tag }}
           VERSION: ${{ needs.validate.outputs.version }}
         run: |
           set -euo pipefail
@@ -213,7 +255,7 @@ jobs:
       - name: Build bottle
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.validate.outputs.tag }}
           VERSION: ${{ needs.validate.outputs.version }}
           EXPECTED_TAG: ${{ matrix.bottle_tag }}
         run: |
