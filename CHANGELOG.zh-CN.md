@@ -5,6 +5,13 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.3.2] - 2026-12-11
+
+### 修复
+
+- 刷新终端查看页后，提示粘贴原分享链接即可恢复；不保存密钥。
+- 使用 Go 1.26.12 重新构建 CLI，并更新 x/net 至 v0.64.0。
+
 ## [0.3.1] - 2026-12-10
 
 ### 修复
@@ -109,6 +116,7 @@
 - 浏览器自动重连保留已接受的输出高水位，降低恶意 relay 用旧首帧扰乱重连的风险。
 - host 使用有界异步发送队列；relay 上行拥塞时结束会话并保护本地 PTY，而不是阻塞 shell。
 
+[0.3.2]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.2
 [0.3.0]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.0
 [0.2.0]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.2.0
 [0.1.0]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.1.0
