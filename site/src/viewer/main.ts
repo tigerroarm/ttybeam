@@ -84,10 +84,10 @@ const sessionErrorCopy = {
     ),
   },
   missing_key: {
-    title: t("Link is missing its key", "链接里没有密钥"),
+    title: t("Reopen the workspace", "重新打开工作区"),
     text: t(
-      "Open the original link from the source computer again. A normal browser removes #k=... from the address bar after reading it; a Wave pane keeps the full URL. Reloading cannot recover a key that is already gone.",
-      "请重新打开源电脑给出的原链接。普通浏览器读取 #k=… 后会把它从地址栏移除；Wave 里的页面会保留完整链接。密钥已经丢了，刷新页面也找不回来。",
+      "Paste the original share link below. For your privacy, TTYBeam removes the key from the address bar after opening the session. Refreshing the page does not mean the original link expired.",
+      "在下方粘贴原分享链接即可继续。为保护会话，TTYBeam 打开终端后会从地址栏移除密钥。刷新页面不代表原链接已过期。",
     ),
   },
   invalid_room: {
@@ -302,24 +302,32 @@ function clearGlobalSessionViews(): void {
 function renderSessionError(error: keyof typeof sessionErrorCopy): void {
   clearGlobalSessionViews();
   applyPermissionUI(false);
-  elements.roomId.textContent = t("Invalid link", "无效链接");
-  elements.sessionTitle.textContent = t("Cannot open workspace", "无法打开工作区");
+  const needsOriginalLink = error === "missing_key";
+  const status = needsOriginalLink
+    ? t("Original link needed", "需要原分享链接")
+    : t("Invalid link", "链接无效");
+  elements.roomId.textContent = status;
+  elements.sessionTitle.textContent = needsOriginalLink
+    ? t("Reopen the workspace", "重新打开工作区")
+    : t("Cannot open workspace", "无法打开工作区");
   elements.hostSize.textContent = "—";
   elements.reconnectStatus.textContent = t("Not connected", "未连接");
   elements.secureContextLabel.textContent = t(
     "The key never goes to the page server · reload needs the original link",
     "密钥不会发送给页面服务器 · 刷新需重新打开原链接",
   );
-  setConnection("error", t("Invalid link", "链接无效"));
+  setConnection("error", status);
   showOverlay(
-    t("LINK ERROR", "链接错误"),
+    needsOriginalLink ? t("REOPEN WORKSPACE", "恢复工作区") : t("LINK ERROR", "链接错误"),
     sessionErrorCopy[error].title,
     sessionErrorCopy[error].text,
-    t("Get a fresh link from the source computer.", "请从源电脑重新获取链接。"),
+    needsOriginalLink
+      ? t("If you no longer have it, ask the sender to resend it.", "如果找不到原链接，请让分享者再发一次。")
+      : t("Get a fresh link from the source computer.", "请从源电脑重新获取链接。"),
     false,
   );
   elements.overlay.classList.add("has-error");
-  document.title = t("Invalid link · TTYBeam", "链接无效 · TTYBeam");
+  document.title = `${status} · TTYBeam`;
 }
 
 function renderFatal(title: string, text: string, hint: string): void {

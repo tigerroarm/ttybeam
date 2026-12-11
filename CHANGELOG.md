@@ -5,6 +5,13 @@ English | [Chinese](CHANGELOG.zh-CN.md)
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.2] - 2026-12-11
+
+### Fixed
+
+- After a viewer refresh, explain how to resume with the original share link without storing its key.
+- Rebuild the CLI with Go 1.26.12 and update x/net to v0.64.0.
+
 ## [0.3.1] - 2026-12-10
 
 ### Fixed
@@ -130,6 +137,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - The host uses a bounded asynchronous send queue and ends the session on relay upstream
   congestion instead of blocking the local PTY.
 
+[0.3.2]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.2
 [0.3.0]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.0
 [0.2.0]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.2.0
 [0.1.0]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.1.0
