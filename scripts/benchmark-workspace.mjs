@@ -249,12 +249,45 @@ try {
     mobile_read_only:true, paste_recovery:pasteRecovery, workspace_navigation:workspaceNavigation};
   if (process.env.TTYBEAM_REQUIRE_PASTE === "1") {
     const mobileWritable=await mobile.newPage();
+    await mobileWritable.addInitScript(() => {
+      const encrypt = crypto.subtle.encrypt.bind(crypto.subtle);
+      const Native = window.WebSocket;
+      let current;
+      window.WebSocket = class extends Native {
+        constructor(...args) { super(...args); current = this; }
+      };
+      window.ttybeamPauseNextInput = false;
+      window.ttybeamResumeInput = undefined;
+      crypto.subtle.encrypt = async (...args) => {
+        if (window.ttybeamPauseNextInput) {
+          window.ttybeamPauseNextInput = false;
+          await new Promise((done) => { window.ttybeamResumeInput = done; });
+        }
+        return encrypt(...args);
+      };
+      window.ttybeamDropInputConnection = () => {
+        current.close(4000, "fixture reconnect during mobile input");
+        window.ttybeamResumeInput();
+      };
+    });
     await mobileWritable.goto(url);
     await mobileWritable.locator("#imeTrigger").click();
     await mobileWritable.locator("#imeInput").fill("ping-900");
     await mobileWritable.locator("#imeSendEnter").click();
     await watch(rows,"TTYBEAM-PONG-900",mobileWritable);
     report.mobile_writable_ime = true;
+    await mobileWritable.locator("#imeInput").fill("ping-901");
+    await mobileWritable.evaluate(() => { window.ttybeamPauseNextInput = true; });
+    await mobileWritable.locator("#imeSendEnter").click();
+    await mobileWritable.waitForFunction(() => Boolean(window.ttybeamResumeInput));
+    await mobileWritable.evaluate(() => window.ttybeamDropInputConnection());
+    assert.equal(await mobileWritable.locator("#imeInput").inputValue(), "ping-901", "unsent draft was lost");
+    await watch("#viewerToast", "草稿已保留", mobileWritable);
+    await mobileWritable.locator("#connectionBadge.is-online").waitFor();
+    await mobileWritable.locator("#imeSendEnter").click();
+    await watch(rows,"TTYBEAM-PONG-901",mobileWritable);
+    assert.equal(await mobileWritable.locator("#imeInput").inputValue(), "");
+    report.mobile_draft_retained_on_disconnect = true;
     await new Promise((done,fail)=>{
       const timeout=setTimeout(()=>fail(Error("host did not stop after SIGTERM")),8000);
       host.once("exit",()=>{clearTimeout(timeout);done();});
