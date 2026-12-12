@@ -372,6 +372,7 @@ async function boot(session: ViewerSession): Promise<void> {
 
   const compactViewport = window.matchMedia("(max-width: 760px)").matches;
   let activeFontSize = compactViewport ? 11.5 : 13.5;
+  let imeSending = false;
 
   const state: ViewerState = {
     ready: false,
@@ -768,8 +769,8 @@ async function boot(session: ViewerSession): Promise<void> {
     for (const button of elements.quickKeys.querySelectorAll<HTMLButtonElement>("button")) {
       button.disabled = !available;
     }
-    elements.imeSend.disabled = !available;
-    elements.imeSendEnter.disabled = !available;
+    elements.imeSend.disabled = !available || imeSending;
+    elements.imeSendEnter.disabled = !available || imeSending;
     elements.imeNewline.disabled = !available;
     elements.terminalShell.dataset.input = available ? "enabled" : "disabled";
     const canWrite = canUseRemoteInput();
@@ -1286,9 +1287,11 @@ async function boot(session: ViewerSession): Promise<void> {
     elements.reconnectStatus.textContent = t("Replay problem · retry available", "回放分片异常 · 可重试");
   }
 
-  function queueInput(sid: string, text: string): void {
+  type InputSendResult = "sent" | "not-sent" | "partial";
+
+  function queueInput(sid: string, text: string): Promise<InputSendResult> {
     if (!text) {
-      return;
+      return Promise.resolve("not-sent");
     }
     if (!canSendInput(sid)) {
       showToast(
@@ -1297,10 +1300,10 @@ async function boot(session: ViewerSession): Promise<void> {
           : t("Not connected yet; input was not sent.", "还没连上，输入没有发送。"),
         "error",
       );
-      return;
+      return Promise.resolve("not-sent");
     }
     const chunks = splitUtf8Input(text);
-    queueEncryptedPayloads(
+    return queueEncryptedPayloads(
       chunks.map((chunk) => buildInputFramePayload(sid, chunk)),
     );
   }
@@ -1323,7 +1326,7 @@ async function boot(session: ViewerSession): Promise<void> {
     queueEncryptedPayloads([buildCloseSessionPayload(sid)]);
   }
 
-  function queueEncryptedPayloads(payloads: unknown[]): void {
+  function queueEncryptedPayloads(payloads: unknown[]): Promise<InputSendResult> {
     if (!canUseRemoteInput() || !keys.inputKey) {
       showToast(
         state.ready
@@ -1331,17 +1334,19 @@ async function boot(session: ViewerSession): Promise<void> {
           : t("Not connected yet; the action was not sent.", "还没连上，操作没有发送。"),
         "error",
       );
-      return;
+      return Promise.resolve("not-sent");
     }
 
     const generation = connectGeneration;
     const connectionViewerId = viewerId;
     const connectionSocket = socket;
 
-    inputQueue = inputQueue
-      .then(async () => {
+    let sent = 0;
+    const interrupted = (): InputSendResult => sent ? "partial" : "not-sent";
+    const result = inputQueue
+      .then(async (): Promise<InputSendResult> => {
         if (!canUseRemoteInput() || !keys.inputKey) {
-          return;
+          return interrupted();
         }
         for (const payload of payloads) {
           if (
@@ -1352,7 +1357,7 @@ async function boot(session: ViewerSession): Promise<void> {
             connectionSocket.readyState !== WebSocket.OPEN ||
             !keys.inputKey
           ) {
-            return;
+            return interrupted();
           }
           const seq = nextInputSeq;
           const frame = await sealInputFrame(
@@ -1368,21 +1373,26 @@ async function boot(session: ViewerSession): Promise<void> {
             socket !== connectionSocket ||
             connectionSocket.readyState !== WebSocket.OPEN
           ) {
-            return;
+            return interrupted();
           }
           connectionSocket.send(frame);
           nextInputSeq = seq + 1n;
+          sent += 1;
         }
+        return "sent";
       })
       .catch(() => {
         showToast(
           t(
-            "Could not encrypt the action; nothing was sent.",
-            "操作加密失败，这次输入没有发出去。",
+            "Could not finish sending terminal input.",
+            "终端输入没有完整发送。",
           ),
           "error",
         );
+        return interrupted();
       });
+    inputQueue = result.then(() => undefined);
+    return result;
   }
 
   function sendQuickText(text: string): void {
@@ -1456,9 +1466,9 @@ async function boot(session: ViewerSession): Promise<void> {
     });
   }
 
-  function sendImeText(withEnter: boolean): void {
+  async function sendImeText(withEnter: boolean): Promise<void> {
     const text = elements.imeInput.value;
-    if (!text || !activeView) {
+    if (!text || !activeView || imeSending) {
       return;
     }
     if (!canSendInput(activeView.id)) {
@@ -1471,9 +1481,23 @@ async function boot(session: ViewerSession): Promise<void> {
       );
       return;
     }
-    queueInput(activeView.id, text + (withEnter ? "\r" : ""));
-    elements.imeInput.value = "";
+    const sid = activeView.id;
+    imeSending = true;
+    updateInputAvailability();
     elements.imeInput.focus();
+    try {
+      const result = await queueInput(sid, text + (withEnter ? "\r" : ""));
+      if (result === "sent") {
+        if (elements.imeInput.value === text) elements.imeInput.value = "";
+      } else {
+        showToast(result === "partial"
+          ? t("Only part of the text was sent. Check the terminal before sending again.", "只发送了部分文本。请先检查终端，再决定是否重发。")
+          : t("Text was not sent. Your draft is still here.", "文本没有发出，草稿已保留。"), "error", 5_500);
+      }
+    } finally {
+      imeSending = false;
+      updateInputAvailability();
+    }
   }
 
   function updateCopyAvailability(): void {
