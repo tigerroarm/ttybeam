@@ -37,7 +37,8 @@ jobs:
         run: shellcheck install.sh release/build.sh release/verify.sh release/homebrew.sh release/check-version.sh
 
   go:
-    name: Go ${{ matrix.os }}
+    # Keep the required macOS check name while pinning its runner below.
+    name: Go ${{ matrix.os == 'macos-15' && 'macos-latest' || matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
