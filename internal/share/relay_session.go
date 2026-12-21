@@ -426,6 +426,19 @@ func (h *hostSession) noteInitialGone() {
 	h.noteWorkspaceIdle()
 }
 
+// claimIdleShutdown ends the share only when the first shell is gone and no
+// terminal is alive or still being created. The check and the close flag share
+// streamMu with session creation, so a create that starts during shutdown loses.
+func (h *hostSession) claimIdleShutdown() bool {
+	h.streamMu.Lock()
+	defer h.streamMu.Unlock()
+	if !h.initialGone.Load() || len(h.sessions) > 0 || h.creating > 0 || h.closed.Load() {
+		return false
+	}
+	h.closed.Store(true)
+	return true
+}
+
 func (h *hostSession) noteWorkspaceIdle() {
 	if !h.initialGone.Load() || h.HasLiveSessions() {
 		return

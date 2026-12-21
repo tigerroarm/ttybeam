@@ -83,6 +83,15 @@ func TestWorkspaceStaysOpenWhileAnotherTerminalLives(t *testing.T) {
 	default:
 		t.Fatal("share stayed open after the last terminal exited")
 	}
+
+	host.creating = 1
+	if host.claimIdleShutdown() {
+		t.Fatal("share ended while a terminal was still being created")
+	}
+	host.creating = 0
+	if !host.claimIdleShutdown() {
+		t.Fatal("share did not end after the workspace became idle")
+	}
 }
 
 func TestNormalizeRejectsLongHostName(t *testing.T) {

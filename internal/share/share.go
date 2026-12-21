@@ -221,6 +221,9 @@ loop:
 			reason = text("shell exited", "shell 已退出")
 			break loop
 		case <-session.WorkspaceIdle():
+			if !session.claimIdleShutdown() {
+				continue
+			}
 			exitCode = 0
 			reason = text("all terminals exited", "所有终端都已退出")
 			break loop
@@ -259,6 +262,9 @@ loop:
 					reason = text("shell exited", "shell 已退出")
 					break loop
 				case <-session.WorkspaceIdle():
+					if !session.claimIdleShutdown() {
+						continue reconnectWait
+					}
 					cancel()
 					<-result
 					exitCode = 0
