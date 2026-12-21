@@ -3,17 +3,17 @@ package share
 import "testing"
 
 func TestParseTmuxPanes(t *testing.T) {
-	panes, err := parseTmuxPanes("%1\t@3\t80\t24\t0\tshell\tbash\n%2\t@3\t40\t24\t1\tbuild\tzsh\n")
+	panes, err := parseTmuxPanes("%1\t@3\t80\t24\t0\tbash\tshell\tname\n%2\t@3\t40\t24\t1\tzsh\tbuild\n")
 	if err != nil {
 		t.Fatalf("parseTmuxPanes: %v", err)
 	}
 	if len(panes) != 2 {
 		t.Fatalf("pane count = %d", len(panes))
 	}
-	if panes[0].id != "%1" || panes[0].window != "@3" || panes[0].cols != 80 || panes[0].piped {
+	if panes[0].id != "%1" || panes[0].window != "@3" || panes[0].cols != 80 || panes[0].piped || panes[0].title != "shell\tname" {
 		t.Fatalf("first pane = %+v", panes[0])
 	}
-	if !panes[1].piped || panes[1].command != "zsh" {
+	if !panes[1].piped || panes[1].command != "zsh" || panes[1].title != "build" {
 		t.Fatalf("second pane = %+v", panes[1])
 	}
 }

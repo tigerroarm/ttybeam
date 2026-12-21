@@ -364,7 +364,7 @@ func (b *tmuxBridge) attachPane(ctx context.Context, pane tmuxPane, created bool
 	return nil
 }
 
-func (b *tmuxBridge) createRemoteSession(cols, rows int) {
+func (b *tmuxBridge) createRemoteSession(_, _ int) {
 	b.mu.Lock()
 	if len(b.attached)+b.creating >= maxWorkspaceSessions {
 		b.mu.Unlock()
@@ -406,10 +406,6 @@ func (b *tmuxBridge) createRemoteSession(cols, rows int) {
 	if created.id == "" {
 		b.host.sendSessionError(text("The new tmux pane disappeared.", "新建的 tmux 面板不见了。"))
 		return
-	}
-	if cols > 0 && rows > 0 {
-		_, _ = tmuxOutput(ctx, "resize-pane", "-t", created.id, "-x", strconv.Itoa(cols), "-y", strconv.Itoa(rows))
-		created.cols, created.rows = cols, rows
 	}
 	if err := b.attachPane(ctx, created, true); err != nil {
 		_, _ = tmuxOutput(ctx, "kill-pane", "-t", created.id)
@@ -545,7 +541,7 @@ type tmuxPaneRecord struct {
 }
 
 func listTmuxPanes(ctx context.Context, window string) ([]tmuxPaneRecord, error) {
-	args := []string{"list-panes", "-F", "#{pane_id}\t#{window_id}\t#{pane_width}\t#{pane_height}\t#{pane_pipe}\t#{pane_title}\t#{pane_current_command}"}
+	args := []string{"list-panes", "-F", "#{pane_id}\t#{window_id}\t#{pane_width}\t#{pane_height}\t#{pane_pipe}\t#{pane_current_command}\t#{pane_title}"}
 	if window == "" {
 		args = append([]string{"list-panes", "-a"}, args[1:]...)
 	} else {
@@ -565,7 +561,7 @@ func parseTmuxPanes(output string) ([]tmuxPaneRecord, error) {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		fields := strings.Split(line, "\t")
+		fields := strings.SplitN(line, "\t", 7)
 		if len(fields) < 7 || !validTmuxPaneID(fields[0]) {
 			return nil, localizedError("tmux returned an unexpected pane list", "tmux 返回了无法识别的面板列表")
 		}
@@ -583,8 +579,8 @@ func parseTmuxPanes(output string) ([]tmuxPaneRecord, error) {
 				cols:    cols,
 				rows:    rows,
 				piped:   fields[4] == "1",
-				title:   fields[5],
-				command: fields[6],
+				command: fields[5],
+				title:   fields[6],
 			},
 			window: fields[1],
 		})
@@ -621,13 +617,22 @@ func sendTmuxKeys(ctx context.Context, paneID string, data []byte) error {
 	if len(data) == 0 {
 		return nil
 	}
-	args := make([]string, 0, 4+len(data))
-	args = append(args, "send-keys", "-t", paneID, "-H")
-	for _, value := range data {
-		args = append(args, fmt.Sprintf("%02x", value))
+	const chunkSize = 256
+	for start := 0; start < len(data); start += chunkSize {
+		end := start + chunkSize
+		if end > len(data) {
+			end = len(data)
+		}
+		args := make([]string, 0, 4+end-start)
+		args = append(args, "send-keys", "-t", paneID, "-H")
+		for _, value := range data[start:end] {
+			args = append(args, fmt.Sprintf("%02x", value))
+		}
+		if _, err := tmuxOutput(ctx, args...); err != nil {
+			return err
+		}
 	}
-	_, err := tmuxOutput(ctx, args...)
-	return err
+	return nil
 }
 
 func tmuxOutput(ctx context.Context, args ...string) (string, error) {
