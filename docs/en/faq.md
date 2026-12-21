@@ -175,12 +175,13 @@ browser connection.
 
 ### Why can't the browser resize the host terminal?
 
-The viewer does not send resize events. Terminals started by TTYBeam keep the host size, and
-existing Wave panes keep their Wave size. A Wave terminal created from the viewer uses the
-current viewer size.
+The viewer does not resize the terminal the host is already using. That terminal keeps the
+host size, and existing Wave panes keep their Wave size. A terminal created from the browser
+uses the current viewer size, so a phone can open a shell that fits its screen. Later host
+window changes do not resize that new terminal.
 
-A narrow phone may need horizontal scrolling for wide output. The browser does not resize
-the source terminal.
+A narrow phone may need horizontal scrolling for the host terminal. The browser does not
+resize the source terminal the host is sitting in.
 
 ### What happens if the host disconnects, sleeps, or exits?
 

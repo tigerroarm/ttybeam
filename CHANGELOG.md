@@ -7,6 +7,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Fixed
+
+- Create a browser terminal at the viewer size, and leave that size alone when the host window changes.
+
 ## [0.3.4] - 2026-12-21
 
 ### Fixed
