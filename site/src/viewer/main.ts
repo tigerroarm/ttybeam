@@ -1422,14 +1422,26 @@ async function boot(session: ViewerSession): Promise<void> {
   }
 
   async function pasteIntoTerminal(): Promise<void> {
-    if (!writable || !activeView) {
+    const destination = activeView;
+    if (!writable || !destination) {
       return;
     }
     try {
       const text = await navigator.clipboard.readText();
-      if (text) {
-        sendQuickText(text);
+      if (!text) {
+        return;
       }
+      if (activeView !== destination || sessionViews.get(destination.id) !== destination) {
+        showToast(
+          t(
+            "The active terminal changed before the paste finished. Nothing was sent.",
+            "粘贴完成前当前终端已经切换，内容没有发送。",
+          ),
+          "error",
+        );
+        return;
+      }
+      destination.terminal.paste(text);
     } catch {
       showToast(
         t(
