@@ -115,6 +115,46 @@ func (h *hostSession) connectAny(ctx context.Context, endpoints []string) (strin
 	return "", last
 }
 
+func (h *hostSession) reconnect(ctx context.Context, endpoints []string) error {
+	h.closed.Store(true)
+	if h.ws != nil {
+		_ = h.ws.Close()
+		h.ws = nil
+	}
+	select {
+	case <-h.writerStop:
+	default:
+		close(h.writerStop)
+	}
+	select {
+	case <-h.errCh:
+	default:
+	}
+	h.resetAfterFailedConnect()
+	h.viewerSeq = protocol.NewViewerSequenceTracker()
+	h.viewers.Store(0)
+	deadline := time.Now().Add(45 * time.Second)
+	var last error
+	for {
+		if _, err := h.connectAny(ctx, endpoints); err == nil {
+			h.startWriter()
+			go h.readLoop()
+			return nil
+		} else {
+			last = err
+		}
+		if !time.Now().Before(deadline) {
+			return last
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+		}
+		h.resetAfterFailedConnect()
+	}
+}
+
 func (h *hostSession) resetAfterFailedConnect() {
 	if h.ws != nil {
 		_ = h.ws.Close()
@@ -144,12 +184,17 @@ func (h *hostSession) connect(ctx context.Context, endpoint string) error {
 	h.ws = conn
 	h.ws.SetReadLimit(1 << 20)
 
+	ttl := h.ttlSecondsLocked()
+	if ttl < 1 {
+		h.abortConnect()
+		return localizedError("share expired", "有效期已到")
+	}
 	hello := protocol.Hello{
 		V:    protocol.Version,
 		T:    "hello",
 		Role: "host",
 		Auth: protocol.Auth(h.material.OutSecret),
-		TTL:  int(h.cfg.TTL / time.Second),
+		TTL:  ttl,
 		Name: h.cfg.Name,
 	}
 	if err := h.writeJSONDirect(hello); err != nil {

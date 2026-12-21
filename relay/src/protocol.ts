@@ -6,6 +6,7 @@ export const MAX_TTL_SECONDS = 7_200;
 export const MAX_VIEWERS = 8;
 export const MAX_FRAME_BYTES = 128 * 1024;
 export const HELLO_TIMEOUT_MS = 5_000;
+export const HOST_GRACE_MS = 60_000;
 export const MAX_HELLO_BYTES = 4_096;
 export const MAX_NAME_LENGTH = 128;
 

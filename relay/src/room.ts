@@ -6,6 +6,7 @@ import {
   FRAME_HOST_TO_VIEWERS,
   FRAME_VIEWER_TO_HOST,
   HELLO_TIMEOUT_MS,
+  HOST_GRACE_MS,
   INPUT_HEADER_BYTES,
   isRoomId,
   isViewerId,
@@ -30,6 +31,7 @@ interface StoredRoom {
   auth: string;
   ttlSeconds: number;
   expiresAt: number;
+  hostGraceUntil?: number;
 }
 
 interface PendingAttachment {
@@ -268,6 +270,9 @@ export class Room extends DurableObject<Env> {
     }
     const host = this.findHost();
     if (host === null) {
+      if (await this.hostGraceActive()) {
+        return;
+      }
       await this.closeRoom("room_closed", "主机已断开");
       return;
     }
@@ -288,7 +293,7 @@ export class Room extends DurableObject<Env> {
 
     this.markDeparted(ws, attachment);
     if (attachment.role === "host") {
-      await this.closeRoom("room_closed", "主机已断开", ws);
+      await this.holdHostAway();
     } else if (attachment.role === "viewer") {
       this.broadcastPeer(attachment.name, "leave", ws, attachment.viewerId);
     } else {
@@ -308,7 +313,7 @@ export class Room extends DurableObject<Env> {
 
     this.markDeparted(ws, attachment);
     if (attachment.role === "host") {
-      await this.closeRoom("room_closed", "主机连接异常", ws);
+      await this.holdHostAway();
     } else if (attachment.role === "viewer") {
       this.broadcastPeer(attachment.name, "leave", ws, attachment.viewerId);
     } else {
@@ -323,6 +328,15 @@ export class Room extends DurableObject<Env> {
 
     if (room !== null && room.expiresAt <= now) {
       await this.closeRoom("room_expired", "房间已到期");
+      return;
+    }
+    if (
+      room !== null &&
+      room.hostGraceUntil !== undefined &&
+      room.hostGraceUntil <= now &&
+      this.findHost() === null
+    ) {
+      await this.closeRoom("room_closed", "主机已断开");
       return;
     }
 
@@ -364,10 +378,7 @@ export class Room extends DurableObject<Env> {
 
       const activeHost = this.findHost();
       const currentRoom = await this.loadRoom();
-      if (
-        activeHost !== null ||
-        (currentRoom !== null && currentRoom.expiresAt > Date.now())
-      ) {
+      if (activeHost !== null) {
         await this.reject(
           ws,
           pending,
@@ -375,6 +386,48 @@ export class Room extends DurableObject<Env> {
           "房间已存在，不能重复创建 host",
           1008,
         );
+        return;
+      }
+      if (currentRoom !== null && currentRoom.expiresAt > Date.now()) {
+        if (!timingSafeEqualHex(hello.auth, currentRoom.auth)) {
+          await this.reject(
+            ws,
+            pending,
+            "auth_failed",
+            "auth 校验失败",
+            1008,
+          );
+          return;
+        }
+        const resumedRoom: StoredRoom = {
+          room: currentRoom.room,
+          auth: currentRoom.auth,
+          ttlSeconds: currentRoom.ttlSeconds,
+          expiresAt: currentRoom.expiresAt,
+        };
+        await this.ctx.storage.put(ROOM_STORAGE_KEY, resumedRoom);
+        this.writeAttachment(ws, {
+          role: "host",
+          room: resumedRoom.room,
+          name: hello.name,
+          expiresAt: resumedRoom.expiresAt,
+        });
+        this.sendReady(ws, "host", resumedRoom.room);
+        for (const viewer of this.findViewers()) {
+          const viewerAttachment = this.readAttachment(viewer);
+          if (
+            viewerAttachment?.role === "viewer" &&
+            viewerAttachment.viewerId !== undefined
+          ) {
+            this.sendPeer(
+              ws,
+              "join",
+              viewerAttachment.name,
+              viewerAttachment.viewerId,
+            );
+          }
+        }
+        await this.scheduleAlarm();
         return;
       }
 
@@ -426,7 +479,7 @@ export class Room extends DurableObject<Env> {
     }
 
     const host = this.findHost();
-    if (host === null) {
+    if (host === null && !(await this.hostGraceActive())) {
       await this.closeRoom("room_closed", "主机已断开");
       return;
     }
@@ -444,7 +497,7 @@ export class Room extends DurableObject<Env> {
     }
 
     const viewersBeforeJoin = [
-      this.readAttachment(host),
+      ...(host === null ? [] : [this.readAttachment(host)]),
       ...existingViewers.map((viewer) => this.readAttachment(viewer)),
     ].filter(
       (attachment): attachment is JoinedAttachment =>
@@ -466,7 +519,7 @@ export class Room extends DurableObject<Env> {
     for (const peer of viewersBeforeJoin) {
       this.sendPeer(ws, "join", peer.name, peer.viewerId);
     }
-    for (const peerSocket of [host, ...existingViewers]) {
+    for (const peerSocket of [...(host === null ? [] : [host]), ...existingViewers]) {
       this.sendPeer(peerSocket, "join", hello.name, viewerId);
     }
   }
@@ -648,7 +701,7 @@ export class Room extends DurableObject<Env> {
     this.sendJson(ws, errorMessage(code, message));
     this.safeClose(ws, closeCode, code);
     if (attachment.role === "host") {
-      await this.closeRoom("room_closed", "主机因协议错误断开");
+      await this.holdHostAway();
     } else {
       if (attachment.role === "viewer") {
         this.broadcastPeer(
@@ -762,11 +815,52 @@ export class Room extends DurableObject<Env> {
     return (await this.ctx.storage.get<StoredRoom>(ROOM_STORAGE_KEY)) ?? null;
   }
 
+  private hostGraceMs(): number {
+    const configured = Number(
+      (this.env as Env & { HOST_GRACE_MS?: string }).HOST_GRACE_MS,
+    );
+    if (Number.isFinite(configured) && configured >= 200 && configured <= 120_000) {
+      return configured;
+    }
+    return HOST_GRACE_MS;
+  }
+
+  private async hostGraceActive(): Promise<boolean> {
+    const room = await this.loadRoom();
+    return (
+      room !== null &&
+      room.hostGraceUntil !== undefined &&
+      room.hostGraceUntil > Date.now() &&
+      room.expiresAt > Date.now()
+    );
+  }
+
+  private async holdHostAway(): Promise<void> {
+    const room = await this.loadRoom();
+    if (room === null || room.expiresAt <= Date.now()) {
+      await this.closeRoom("room_closed", "主机已断开");
+      return;
+    }
+    room.hostGraceUntil = Math.min(
+      Date.now() + this.hostGraceMs(),
+      room.expiresAt,
+    );
+    await this.ctx.storage.put(ROOM_STORAGE_KEY, room);
+    await this.scheduleAlarm(room.hostGraceUntil);
+  }
+
   private async scheduleAlarm(extraDeadline?: number): Promise<void> {
     const now = Date.now();
     const room = await this.loadRoom();
     let nextAlarm: number | null =
       room !== null && room.expiresAt > now ? room.expiresAt : null;
+    if (
+      room?.hostGraceUntil !== undefined &&
+      room.hostGraceUntil > now &&
+      (nextAlarm === null || room.hostGraceUntil < nextAlarm)
+    ) {
+      nextAlarm = room.hostGraceUntil;
+    }
     if (
       extraDeadline !== undefined &&
       extraDeadline > now &&

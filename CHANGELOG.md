@@ -7,6 +7,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep a share alive for a short window after the host relay connection drops, and let the same host resume the room.
+
 ## [0.3.3] - 2026-12-21
 
 ### Fixed

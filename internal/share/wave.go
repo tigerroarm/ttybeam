@@ -231,21 +231,30 @@ func RunWave(ctx context.Context, cfg Config, opts WaveConfig, streams Streams) 
 	var reason string
 	var runErr error
 
-	select {
-	case <-runCtx.Done():
-		exitCode = 130
-		reason = text("received a stop signal", "收到结束信号")
-	case <-timer.C:
-		exitCode = 124
-		reason = text("share expired", "有效期已到")
-	case err := <-host.Errors():
-		runErr = err
-		exitCode = 1
-		reason = text("relay connection failed", "中继连接异常")
-	case err := <-bridge.fatal:
-		runErr = err
-		exitCode = 1
-		reason = text("Wave connection failed", "Wave 连接异常")
+waveLoop:
+	for {
+		select {
+		case <-runCtx.Done():
+			exitCode = 130
+			reason = text("received a stop signal", "收到结束信号")
+			break waveLoop
+		case <-timer.C:
+			exitCode = 124
+			reason = text("share expired", "有效期已到")
+			break waveLoop
+		case err := <-host.Errors():
+			if reconnectErr := host.reconnect(runCtx, endpoints); reconnectErr != nil {
+				runErr = err
+				exitCode = 1
+				reason = text("relay connection failed", "中继连接异常")
+				break waveLoop
+			}
+		case err := <-bridge.fatal:
+			runErr = err
+			exitCode = 1
+			reason = text("Wave connection failed", "Wave 连接异常")
+			break waveLoop
+		}
 	}
 
 	host.finish(reason)

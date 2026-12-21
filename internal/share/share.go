@@ -196,23 +196,33 @@ func RunWithStreams(ctx context.Context, cfg Config, streams Streams) error {
 	var reason string
 	var runErr error
 
-	select {
-	case <-ctx.Done():
-		exitCode = 130
-		reason = text("received a stop signal", "收到结束信号")
-	case <-stopRequested:
-		exitCode = 130
-		reason = text("local stop shortcut", "本地结束快捷键已触发")
-	case <-timer.C:
-		exitCode = 124
-		reason = text("share expired", "有效期已到")
-	case waitCode := <-session.InitialEnded():
-		exitCode = waitCode
-		reason = text("shell exited", "shell 已退出")
-	case err := <-session.Errors():
-		runErr = err
-		exitCode = 1
-		reason = text("relay connection failed", "中继连接异常")
+loop:
+	for {
+		select {
+		case <-ctx.Done():
+			exitCode = 130
+			reason = text("received a stop signal", "收到结束信号")
+			break loop
+		case <-stopRequested:
+			exitCode = 130
+			reason = text("local stop shortcut", "本地结束快捷键已触发")
+			break loop
+		case <-timer.C:
+			exitCode = 124
+			reason = text("share expired", "有效期已到")
+			break loop
+		case waitCode := <-session.InitialEnded():
+			exitCode = waitCode
+			reason = text("shell exited", "shell 已退出")
+			break loop
+		case err := <-session.Errors():
+			if reconnectErr := session.reconnect(ctx, endpoints); reconnectErr != nil {
+				runErr = err
+				exitCode = 1
+				reason = text("relay connection failed", "中继连接异常")
+				break loop
+			}
+		}
 	}
 
 	session.finish(reason)

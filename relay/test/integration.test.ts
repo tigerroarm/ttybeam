@@ -330,6 +330,8 @@ beforeAll(async () => {
       "--log-level",
       "error",
       "--show-interactive-dev-session=false",
+      "--var",
+      "HOST_GRACE_MS:400",
     ],
     {
       cwd: process.cwd(),
@@ -707,28 +709,37 @@ describe("TTYBeam relay", () => {
     hostSession.client.close();
   });
 
-  it("closes viewers when the host disconnects", async () => {
+  it("lets the same host resume before the room closes", async () => {
     const room = roomId();
     const auth = authHash();
     const hostSession = await host(room, auth);
     const viewerSession = await viewer(room, auth);
 
     hostSession.client.close();
-    expect(
-      await viewerSession.client.nextJson<RelayError>(
-        (value) => value.t === "error",
-      ),
-    ).toMatchObject({ code: "room_closed" });
-    await viewerSession.client.waitClose();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(viewerSession.client.socket.readyState).toBe(WebSocket.OPEN);
 
-    const replacement = await host(room, authHash(), { name: "replacement" });
-    expect(replacement.ready).toMatchObject({
+    const resumed = await host(room, auth, { name: "host" });
+    expect(resumed.ready).toMatchObject({
       v: 1,
       t: "ready",
       role: "host",
       room,
     });
-    replacement.client.close();
+    const peer = await resumed.client.nextJson<Peer>((value) => value.t === "peer");
+    expect(peer).toMatchObject({
+      event: "join",
+      viewer_id: viewerSession.ready.viewer_id,
+    });
+
+    resumed.client.close();
+    expect(
+      await viewerSession.client.nextJson<RelayError>(
+        (value) => value.t === "error",
+        8_000,
+      ),
+    ).toMatchObject({ code: "room_closed" });
+    await viewerSession.client.waitClose();
   });
 
   it("expires a room at its negotiated TTL", async () => {
