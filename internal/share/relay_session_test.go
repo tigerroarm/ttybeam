@@ -118,6 +118,47 @@ func TestWriteSessionInputRequiresKnownSession(t *testing.T) {
 	}
 }
 
+func TestHostResizeLeavesViewerCreatedSessionSize(t *testing.T) {
+	t.Parallel()
+
+	var initialSize, createdSize [2]int
+	initialBackend := newStreamBackend(func([]byte) error { return nil }, func(cols, rows int) error {
+		initialSize = [2]int{cols, rows}
+		return nil
+	}, nil, nil)
+	createdBackend := newStreamBackend(func([]byte) error { return nil }, func(cols, rows int) error {
+		createdSize = [2]int{cols, rows}
+		return nil
+	}, nil, nil)
+
+	initial, err := newWorkspaceSession("shell", nil, 120, 32, true)
+	if err != nil {
+		t.Fatalf("initial session: %v", err)
+	}
+	initial.backend = initialBackend
+	created, err := newExternalWorkspaceSession("phone", createdBackend, 46, 28, true, "pty")
+	if err != nil {
+		t.Fatalf("created session: %v", err)
+	}
+
+	host := newHostSession(Config{}, protocol.Material{}, nil)
+	if err := host.addInitialSession(initial); err != nil {
+		t.Fatalf("addInitialSession: %v", err)
+	}
+	if err := host.addSession(created); err != nil {
+		t.Fatalf("addSession: %v", err)
+	}
+	if err := host.resizeLocalSessions(100, 30); err != nil {
+		t.Fatalf("resizeLocalSessions: %v", err)
+	}
+	if initial.cols != 100 || initial.rows != 30 || initialSize != [2]int{100, 30} {
+		t.Fatalf("initial session = %dx%d backend %v", initial.cols, initial.rows, initialSize)
+	}
+	if created.cols != 46 || created.rows != 28 || createdSize != [2]int{} {
+		t.Fatalf("viewer-created session = %dx%d backend %v", created.cols, created.rows, createdSize)
+	}
+}
+
 func TestCreateRemoteSessionTitleFollowsLocale(t *testing.T) {
 	t.Setenv("TTYBEAM_LANG", "zh_CN.UTF-8")
 	t.Setenv("SHELL", "/bin/sh")
