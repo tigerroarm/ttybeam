@@ -9,7 +9,7 @@ name: Deploy
 #   CLOUDFLARE_PAGES_PROJECT   - Pages project name (default: ttybeam)
 #   TTYBEAM_VIEWER_URL         - deployed viewer URL (default: https://ttybeam.pages.dev)
 #   TTYBEAM_RELAY_HEALTH_URL   - deployed relay health URL
-#                                (default: https://ttybeam-relay.difanmu.workers.dev/healthz)
+#                                (default: https://relay.difan.dpdns.org/healthz)
 #
 # Deployment runs only from this repository's main branch or workflow_dispatch.
 # Pull requests and forks skip all deployment jobs.
@@ -100,7 +100,7 @@ jobs:
             if curl -fsS --max-time 20 "$base/" >/dev/null \
               && curl -fsS --max-time 20 "$base/zh/" >/dev/null \
               && curl -fsS --max-time 20 "$base/t/" >/dev/null \
-              && curl -fsS --max-time 20 "$base/config.js" | grep -q 'TTYBEAM_RELAY'; then
+              && curl -fsS --max-time 20 "$base/config.js" | grep -q 'relay.difan.dpdns.org'; then
               echo "Pages smoke test passed"
               exit 0
             fi
@@ -116,7 +116,7 @@ jobs:
     timeout-minutes: 25
     environment:
       name: production-relay
-      url: ${{ vars.TTYBEAM_RELAY_HEALTH_URL || 'https://ttybeam-relay.difanmu.workers.dev/healthz' }}
+      url: ${{ vars.TTYBEAM_RELAY_HEALTH_URL || 'https://relay.difan.dpdns.org/healthz' }}
     defaults:
       run:
         working-directory: relay
@@ -138,14 +138,26 @@ jobs:
         run: npm run deploy
       - name: Smoke-test relay deployment
         env:
-          RELAY_HEALTH_URL: ${{ vars.TTYBEAM_RELAY_HEALTH_URL || 'https://ttybeam-relay.difanmu.workers.dev/healthz' }}
+          RELAY_HEALTH_URL: ${{ vars.TTYBEAM_RELAY_HEALTH_URL || 'https://relay.difan.dpdns.org/healthz' }}
+          RELAY_PUBLIC_HEALTH_URL: https://relay.difan.dpdns.org/healthz
         run: |
           set -euo pipefail
+          check_health() {
+            local url="$1"
+            local body
+            body="$(curl -fsS --max-time 20 "$url")" || return 1
+            printf '%s' "$body" | jq -e '.ok == true and .service == "ttybeam-relay" and .protocol == 1' >/dev/null || return 1
+            printf '%s\n' "$body"
+          }
           for _ in 1 2 3 4 5 6; do
-            if body="$(curl -fsS --max-time 20 "$RELAY_HEALTH_URL")" \
-              && printf '%s' "$body" | jq -e '.ok == true and .service == "ttybeam-relay" and .protocol == 1' >/dev/null; then
+            if body="$(check_health "$RELAY_HEALTH_URL")"; then
               printf '%s\n' "$body"
               echo "Relay smoke test passed"
+              exit 0
+            fi
+            if [ "$RELAY_HEALTH_URL" != "$RELAY_PUBLIC_HEALTH_URL" ] && body="$(check_health "$RELAY_PUBLIC_HEALTH_URL")"; then
+              printf '%s\n' "$body"
+              echo "Configured relay health URL failed; public custom-domain relay is healthy"
               exit 0
             fi
             sleep 10

@@ -297,8 +297,8 @@ export function isWaveEmbeddedViewer(search: string): boolean {
   return new URLSearchParams(search).get("embed") === "wave";
 }
 
-export const DEFAULT_PUBLIC_RELAY = "wss://ttybeam-relay.difanmu.workers.dev/ws";
-export const FALLBACK_PUBLIC_RELAY = "wss://relay.difan.dpdns.org/ws";
+export const DEFAULT_PUBLIC_RELAY = "wss://relay.difan.dpdns.org/ws";
+export const FALLBACK_PUBLIC_RELAY = "wss://ttybeam-relay.difanmu.workers.dev/ws";
 
 export function candidateRelayUrls(configuredUrl: string, fallbackUrl: string, roomId: string): string[] {
   const primary = normalizeRelayUrl(configuredUrl, roomId);
@@ -309,7 +309,12 @@ export function candidateRelayUrls(configuredUrl: string, fallbackUrl: string, r
   }
   try {
     const secondary = normalizeRelayUrl(fallback, roomId);
-    if (secondary !== primary && new URL(primary).host === new URL(normalizeRelayUrl(DEFAULT_PUBLIC_RELAY, roomId)).host) {
+    const primaryHost = new URL(primary).host;
+    const publicHosts = new Set([
+      new URL(normalizeRelayUrl(DEFAULT_PUBLIC_RELAY, roomId)).host,
+      new URL(normalizeRelayUrl(FALLBACK_PUBLIC_RELAY, roomId)).host,
+    ]);
+    if (secondary !== primary && publicHosts.has(primaryHost)) {
       urls.push(secondary);
     }
   } catch {

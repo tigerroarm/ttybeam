@@ -12,6 +12,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Keep a share alive when a viewer join or a slow relay fills the host outbound queue.
 - Flush `session/ended` before the host closes the relay socket.
 - Fall back to the documented custom-domain relay when the default `workers.dev` entry is unreachable.
+- Use the healthy custom-domain relay as the public default, and keep `workers.dev` as the fallback. The `workers.dev` health check can still return Cloudflare error 1101 after a successful deploy.
 - Keep the reconnect output high-water mark on manual retry, and treat `room_closed` / `room_expired` as an ended workspace.
 - Reject host names the relay cannot accept, and align fractional TTLs to whole seconds.
 - Resize every local PTY on host window changes, subscribe to Wave panes before taking snapshots, and keep Wave embed/language query parameters during paste recovery.

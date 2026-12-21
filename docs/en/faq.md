@@ -215,9 +215,9 @@ it cannot restore a host process that has exited.
 
 ### Is it reliable in mainland China?
 
-The public relay uses `workers.dev` and makes no mainland reachability promise. Self-hosting
-or a custom domain changes the entry point; cross-border links, DNS, and corporate networks
-can still affect the connection.
+The public relay defaults to the custom-domain entry and keeps `workers.dev` as a fallback.
+Neither promises mainland reachability. Self-hosting changes the entry point; cross-border
+links, DNS, and corporate networks can still affect the connection.
 
 ## Installation and self-hosting
 

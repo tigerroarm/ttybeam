@@ -6,11 +6,11 @@ import (
 	"strings"
 )
 
-const DefaultURL = "wss://ttybeam-relay.difanmu.workers.dev/ws"
+const DefaultURL = "wss://relay.difan.dpdns.org/ws"
 
-// FallbackURL is the documented custom-domain public relay. Hosts and viewers
-// try it when the default workers.dev entry is unreachable.
-const FallbackURL = "wss://relay.difan.dpdns.org/ws"
+// FallbackURL is the workers.dev public relay. Hosts and viewers try it when
+// the default custom-domain entry is unreachable.
+const FallbackURL = "wss://ttybeam-relay.difanmu.workers.dev/ws"
 
 func CandidateBases(base string) []string {
 	base = strings.TrimSpace(base)
@@ -18,8 +18,11 @@ func CandidateBases(base string) []string {
 		base = DefaultURL
 	}
 	bases := []string{base}
-	if sameRelayBase(base, DefaultURL) && !sameRelayBase(base, FallbackURL) {
+	switch {
+	case sameRelayBase(base, DefaultURL) && !sameRelayBase(base, FallbackURL):
 		bases = append(bases, FallbackURL)
+	case sameRelayBase(base, FallbackURL) && !sameRelayBase(base, DefaultURL):
+		bases = append(bases, DefaultURL)
 	}
 	return bases
 }
