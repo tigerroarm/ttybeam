@@ -153,7 +153,7 @@ func RunWithStreams(ctx context.Context, cfg Config, streams Streams) error {
 		})
 	}
 
-	go session.readLoop()
+	session.startReader()
 
 	restoreRaw := func() {}
 	defer func() {
@@ -218,11 +218,42 @@ loop:
 			reason = text("shell exited", "shell 已退出")
 			break loop
 		case err := <-session.Errors():
-			if reconnectErr := session.reconnect(ctx, endpoints); reconnectErr != nil {
-				runErr = err
-				exitCode = 1
-				reason = text("relay connection failed", "中继连接异常")
+			reconnectCtx, cancel := context.WithCancel(ctx)
+			result := make(chan error, 1)
+			go func() { result <- session.reconnect(reconnectCtx, endpoints) }()
+			select {
+			case <-ctx.Done():
+				cancel()
+				<-result
+				exitCode = 130
+				reason = text("received a stop signal", "收到结束信号")
 				break loop
+			case <-stopRequested:
+				cancel()
+				<-result
+				exitCode = 130
+				reason = text("local stop shortcut", "本地结束快捷键已触发")
+				break loop
+			case <-timer.C:
+				cancel()
+				<-result
+				exitCode = 124
+				reason = text("share expired", "有效期已到")
+				break loop
+			case waitCode := <-session.InitialEnded():
+				cancel()
+				<-result
+				exitCode = waitCode
+				reason = text("shell exited", "shell 已退出")
+				break loop
+			case reconnectErr := <-result:
+				cancel()
+				if reconnectErr != nil {
+					runErr = err
+					exitCode = 1
+					reason = text("relay connection failed", "中继连接异常")
+					break loop
+				}
 			}
 		}
 	}
@@ -287,21 +318,29 @@ func copyLocalInput(input io.Reader, terminal *pty.Session, host *hostSession, s
 	for {
 		n, err := input.Read(buffer)
 		if n > 0 {
-			forward, shouldStop, shouldReprint := splitLocalInput(buffer[:n])
-			if len(forward) > 0 {
-				host.inputMu.Lock()
-				_, _ = terminal.Write(forward)
-				host.inputMu.Unlock()
-			}
-			if shouldReprint && reprint != nil {
-				reprint()
-			}
-			if shouldStop {
-				select {
-				case stop <- struct{}{}:
-				default:
+			remaining := buffer[:n]
+			for len(remaining) > 0 {
+				forward, shouldStop, shouldReprint := splitLocalInput(remaining)
+				if len(forward) > 0 {
+					host.inputMu.Lock()
+					_, _ = terminal.Write(forward)
+					host.inputMu.Unlock()
 				}
-				return
+				if shouldReprint {
+					if reprint != nil {
+						reprint()
+					}
+					remaining = remaining[len(forward)+1:]
+					continue
+				}
+				if shouldStop {
+					select {
+					case stop <- struct{}{}:
+					default:
+					}
+					return
+				}
+				break
 			}
 		}
 		if err != nil {

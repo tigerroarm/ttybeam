@@ -22,6 +22,7 @@ func TestSplitLocalInput(t *testing.T) {
 		{name: "bytes before stop are forwarded", input: []byte("echo ok\x1dignored"), forward: []byte("echo ok"), stop: true},
 		{name: "ctrl caret reprints links", input: []byte{0x1e}, forward: []byte{}, reprint: true},
 		{name: "bytes before reprint are forwarded", input: []byte("echo ok\x1e"), forward: []byte("echo ok"), reprint: true},
+		{name: "bytes after reprint stay available", input: []byte("\x1eecho later"), forward: []byte{}, reprint: true},
 	}
 
 	for _, test := range tests {
