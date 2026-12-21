@@ -1313,8 +1313,9 @@ textarea {
   }
 
   .terminal-mount .xterm {
-    width: 100%;
-    max-width: 100%;
+    width: max-content;
+    min-width: 100%;
+    max-width: none;
     box-sizing: border-box;
   }
 
@@ -1414,6 +1415,17 @@ textarea {
 
   .write-warning span {
     display: none;
+  }
+
+  .terminal-viewport,
+  .terminal-mount {
+    overflow-x: auto;
+  }
+
+  .terminal-mount .xterm {
+    width: max-content;
+    min-width: 100%;
+    max-width: none;
   }
 }
 
