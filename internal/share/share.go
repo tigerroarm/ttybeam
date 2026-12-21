@@ -353,10 +353,11 @@ func resetShareTimer(timer *time.Timer, host *hostSession) {
 	timer.Reset(time.Until(host.deadline()))
 }
 
-func watchExtendShortcut(ctx context.Context, input io.Reader, extend func()) {
+func watchExtendShortcut(ctx context.Context, input io.Reader, extend func()) func() {
 	if input == nil || extend == nil {
-		return
+		return func() {}
 	}
+	restore := enableImmediateInput(input)
 	go func() {
 		buffer := make([]byte, 256)
 		for {
@@ -372,6 +373,7 @@ func watchExtendShortcut(ctx context.Context, input io.Reader, extend func()) {
 			}
 		}
 	}()
+	return restore
 }
 
 func keepShareAfterInitialExit(session *hostSession, localOut io.Writer) bool {

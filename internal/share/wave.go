@@ -227,7 +227,7 @@ func RunWave(ctx context.Context, cfg Config, opts WaveConfig, streams Streams) 
 
 	timer := time.NewTimer(time.Until(host.deadline()))
 	defer timer.Stop()
-	watchExtendShortcut(runCtx, streams.In, host.RequestExtend)
+	defer watchExtendShortcut(runCtx, streams.In, host.RequestExtend)()
 	exitCode := 0
 	var reason string
 	var runErr error
