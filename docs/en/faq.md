@@ -181,8 +181,10 @@ uses the current viewer size, so a phone can open a shell that fits its screen. 
 share, that new pane is split from the helper pane running `ttybeam attach`. Later host
 window changes do not resize that new terminal.
 
-A narrow phone may need horizontal scrolling for the host terminal. The browser does not
-resize the source terminal the host is sitting in.
+A narrow phone keeps the host terminal at a readable size and scrolls sideways when that
+terminal is wider than the screen. The browser does not resize the source terminal the host
+is sitting in. A terminal created from the phone uses the phone size, so it does not need
+that sideways scroll.
 
 ### What happens if the host disconnects, sleeps, or exits?
 
