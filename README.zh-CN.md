@@ -52,7 +52,15 @@ ttybeam share --read-only
 
 上面的命令会新建由 TTYBeam 管理的终端。有些终端软件还把已经打开的面板暴露成本地接口，TTYBeam 可以把这些面板也接进来。
 
-目前适配的是 Wave Terminal 0.14.5。在 Wave 的终端面板里运行：
+目前适配 tmux 和 Wave Terminal 0.14.5。在 tmux 里另开一个辅助面板，然后运行：
+
+```sh
+ttybeam attach
+```
+
+TTYBeam 会分享当前 tmux 窗口里的其他面板，并跳过运行桥接命令的面板。结束分享后，这些面板继续运行。
+
+在 Wave 的终端面板里运行：
 
 ```sh
 ttybeam attach
