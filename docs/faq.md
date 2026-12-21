@@ -181,6 +181,8 @@ TTYBeam 回放原始终端字节，不保存 vim、htop、lazygit 等程序的�
 预编译 bottle；如果 Homebrew 开始从源码构建，或者卡在 Command Line Tools 检查，说明 tap
 还是旧的。运行 `brew update` 后重试，或者直接用安装脚本。
 
+如果 `brew` 装到的版本比最新 GitHub Release 旧，改用安装脚本。tap 要等 bottle 完成才会更新；tap 推送失败时，Homebrew 会停在上一份 formula。
+
 ### 安装脚本失败？
 
 检查能否访问 GitHub，以及最新 Release 是否有当前平台的压缩包和 `SHA256SUMS`。GitHub 不可达时，用源码构建。

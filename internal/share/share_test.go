@@ -102,3 +102,10 @@ func TestNormalizeRejectsLongHostName(t *testing.T) {
 		t.Fatal("expected long host name to fail")
 	}
 }
+
+func TestHostResumeWindowMatchesRelayGrace(t *testing.T) {
+	t.Parallel()
+	if hostResumeWindow != 60*time.Second {
+		t.Fatalf("host resume window = %s, want 60s", hostResumeWindow)
+	}
+}
