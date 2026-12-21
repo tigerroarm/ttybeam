@@ -7,6 +7,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-21
+
 ### Fixed
 
 - Keep a share alive when a viewer join or a slow relay fills the host outbound queue.
@@ -17,6 +19,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Reject host names the relay cannot accept, and align fractional TTLs to whole seconds.
 - Resize every local PTY on host window changes, subscribe to Wave panes before taking snapshots, and keep Wave embed/language query parameters during paste recovery.
 - Refuse Wave attach when the bridge pane cannot be identified, and keep input writes from racing a closed terminal.
+- Retry the healthy public relay after a later viewer reconnect, and keep waiting briefly when a room is not ready yet.
+- Let a phone scroll a wide host terminal, keep status toasts off the shortcut row, and add paste plus Ctrl-D, Ctrl-Z, and Ctrl-L.
+- Stop a newly created terminal from switching every other viewer's active tab.
+- Document that Ctrl-] ends a share and Ctrl-C goes to the shared terminal.
 
 ## [0.3.2] - 2026-12-11
 
@@ -150,6 +156,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - The host uses a bounded asynchronous send queue and ends the session on relay upstream
   congestion instead of blocking the local PTY.
 
+[0.3.3]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.3
 [0.3.2]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.2
 [0.3.0]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.0
 [0.2.0]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.2.0

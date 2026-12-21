@@ -59,6 +59,9 @@ const quickKeyValues: Record<string, string> = {
   esc: "\u001b",
   tab: "\t",
   "ctrl-c": "\u0003",
+  "ctrl-d": "\u0004",
+  "ctrl-z": "\u001a",
+  "ctrl-l": "\u000c",
   left: "\u001b[D",
   up: "\u001b[A",
   down: "\u001b[B",
@@ -387,6 +390,8 @@ async function boot(session: ViewerSession): Promise<void> {
   let reconnectTimer: number | undefined;
   let toastTimer: number | undefined;
   let reconnectAttempt = 0;
+  let roomMisses = 0;
+  let focusCreatedSession = false;
   let previouslyUsable = false;
   let connectGeneration = 0;
   let viewerId: string | null = null;
@@ -410,6 +415,8 @@ async function boot(session: ViewerSession): Promise<void> {
 
   elements.retryButton.addEventListener("click", () => {
     reconnectAttempt = 0;
+    roomMisses = 0;
+    relayIndex = 0;
     state.paused = false;
     connect();
   });
@@ -870,11 +877,12 @@ async function boot(session: ViewerSession): Promise<void> {
         elements.reconnectStatus.textContent = t("Waiting for a manual retry", "等待手动重试");
         return;
       }
-      if (!previouslyUsable && !state.hasWorkspace && relayIndex + 1 < relayUrls.length) {
+      if (!state.hasWorkspace && relayIndex + 1 < relayUrls.length) {
         relayIndex += 1;
         connect();
         return;
       }
+      relayIndex = 0;
       scheduleReconnect();
     };
 
@@ -1108,6 +1116,7 @@ async function boot(session: ViewerSession): Promise<void> {
     state.ready = true;
     previouslyUsable = true;
     reconnectAttempt = 0;
+    roomMisses = 0;
     clearHandshakeTimer();
     const canWrite = writable && writableHost;
     applyPermissionUI(canWrite);
@@ -1196,7 +1205,10 @@ async function boot(session: ViewerSession): Promise<void> {
       });
       if (view) {
         hideOverlay();
-        activateSession(view.id);
+        if (!activeView || focusCreatedSession) {
+          focusCreatedSession = false;
+          activateSession(view.id);
+        }
         showToast(t(`${view.title} created`, `${view.title} 已创建`));
       }
     } else if (event === "remove") {
@@ -1317,7 +1329,12 @@ async function boot(session: ViewerSession): Promise<void> {
     }
     const cols = activeView?.terminal.cols ?? 100;
     const rows = activeView?.terminal.rows ?? 32;
-    queueEncryptedPayloads([buildCreateSessionPayload(cols, rows)]);
+    focusCreatedSession = true;
+    void queueEncryptedPayloads([buildCreateSessionPayload(cols, rows)]).then((result) => {
+      if (result !== "sent") {
+        focusCreatedSession = false;
+      }
+    });
   }
 
   function closeRemoteSession(sid: string): void {
@@ -1404,6 +1421,26 @@ async function boot(session: ViewerSession): Promise<void> {
     queueInput(activeView.id, text);
   }
 
+  async function pasteIntoTerminal(): Promise<void> {
+    if (!writable || !activeView) {
+      return;
+    }
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text) {
+        sendQuickText(text);
+      }
+    } catch {
+      showToast(
+        t(
+          "The browser did not allow clipboard access. Paste into the IME box instead.",
+          "浏览器没有给剪贴板权限。请改在输入面板里粘贴。",
+        ),
+        "error",
+      );
+    }
+  }
+
   function wireQuickKeys(): void {
     for (const button of elements.quickKeys.querySelectorAll<HTMLButtonElement>("button")) {
       if (button === elements.imeTrigger) {
@@ -1413,7 +1450,9 @@ async function boot(session: ViewerSession): Promise<void> {
         event.preventDefault();
         const key = button.dataset.quickKey;
         const character = button.dataset.quickChar;
-        if (key && quickKeyValues[key]) {
+        if (key === "paste") {
+          void pasteIntoTerminal();
+        } else if (key && quickKeyValues[key]) {
           sendQuickText(quickKeyValues[key]);
         } else if (character) {
           sendQuickText(character);
@@ -1534,6 +1573,7 @@ async function boot(session: ViewerSession): Promise<void> {
   }
 
   function scheduleReconnect(): void {
+    relayIndex = 0;
     const delay = reconnectDelayMs(reconnectAttempt, previouslyUsable, Math.random());
     reconnectAttempt += 1;
     setConnection("offline", t("Connection lost", "连接已断开"));
@@ -1560,6 +1600,11 @@ async function boot(session: ViewerSession): Promise<void> {
   }
 
   function pauseForRelayError(code: string): void {
+    if (code === "room_not_found" && roomMisses < 5) {
+      roomMisses += 1;
+      scheduleReconnect();
+      return;
+    }
     if (code === "room_closed" || code === "room_expired") {
       endWorkspace(code === "room_expired"
         ? t("This share has expired.", "这次分享已经过期。")

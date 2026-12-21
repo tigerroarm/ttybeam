@@ -1304,7 +1304,7 @@ textarea {
 
   .terminal-viewport,
   .terminal-mount {
-    overflow-x: hidden;
+    overflow-x: auto;
   }
 
   .terminal-mount .xterm {
@@ -1353,7 +1353,7 @@ textarea {
   }
 
   .viewer-app[data-mode="write"] .viewer-toast {
-    bottom: calc(64px + env(safe-area-inset-bottom));
+    bottom: calc(118px + env(safe-area-inset-bottom));
   }
 }
 

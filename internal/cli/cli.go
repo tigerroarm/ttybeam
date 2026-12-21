@@ -18,7 +18,7 @@ import (
 	"github.com/tigerroarm/ttybeam/internal/share"
 )
 
-var Version = "0.3.2"
+var Version = "0.3.3"
 
 type action int
 
@@ -414,6 +414,8 @@ func usage(language string) string {
 
 默认启动 $SHELL，并打印一条可操作的工作区链接。拿到完整链接的人
 可以操作这个工作区；只想让对方查看，加 --read-only。
+分享过程中，Ctrl-C 会发给共享终端。要结束这次分享，按 Ctrl-]。
+普通分享里 Ctrl-C 不会结束分享。
 
 Bash、Zsh、Fish 和任意终端程序都能用:
   ttybeam --shell bash
@@ -467,6 +469,8 @@ Usage:
 By default, TTYBeam starts $SHELL and prints a writable workspace link.
 Anyone with the full link can control that workspace. Add --read-only to let
 someone watch without input.
+During a share, Ctrl-C goes to the shared terminal. Press Ctrl-] to end the
+share. Ctrl-C does not end a normal share.
 
 Any shell or terminal program works:
   ttybeam --shell bash

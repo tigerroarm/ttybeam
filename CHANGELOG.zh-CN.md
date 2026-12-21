@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-21
+
 ### 修复
 
 - viewer 加入或中继变慢导致主机发送队列积压时，不再结束整次分享。
@@ -17,6 +19,10 @@
 - 拒绝中继无法接受的主机名，并把不足一秒的 TTL 对齐到整秒。
 - 主机窗口变化时同步调整所有本地 PTY；先订阅 Wave 面板再取快照；粘贴恢复时保留 Wave embed 和语言参数。
 - 无法确认 attach 所在 Wave 面板时拒绝分享；关闭终端时不再和输入写入打架。
+- 查看页稍后重连时重新尝试可用的公共中继；房间尚未就绪时先短暂等待。
+- 手机可以横向滚动较宽的主机终端；状态提示不再挡住快捷键；并增加粘贴以及 Ctrl-D、Ctrl-Z、Ctrl-L。
+- 新建终端时不再抢走其他查看者当前正在看的标签。
+- 说明 Ctrl-] 结束分享，Ctrl-C 发给共享终端。
 
 ## [0.3.2] - 2026-12-11
 
@@ -129,6 +135,7 @@
 - 浏览器自动重连保留已接受的输出高水位，降低恶意 relay 用旧首帧扰乱重连的风险。
 - host 使用有界异步发送队列；relay 上行拥塞时结束会话并保护本地 PTY，而不是阻塞 shell。
 
+[0.3.3]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.3
 [0.3.2]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.2
 [0.3.0]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.0
 [0.2.0]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.2.0
