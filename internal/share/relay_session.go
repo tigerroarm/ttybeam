@@ -24,6 +24,8 @@ const (
 	outboundQueueCapacity = 1024
 	outboundEnqueueWait   = 10 * time.Second
 	outboundFlushWait     = 2 * time.Second
+	// Match the relay host grace window so a resume can still land.
+	hostResumeWindow = 60 * time.Second
 )
 
 type localizedSentinel struct {
@@ -170,7 +172,7 @@ func (h *hostSession) dropConnection(ctx context.Context) error {
 }
 
 func (h *hostSession) dialUntil(ctx context.Context, endpoints []string) error {
-	deadline := time.Now().Add(45 * time.Second)
+	deadline := time.Now().Add(hostResumeWindow)
 	var last error
 	for {
 		if _, err := h.connectAny(ctx, endpoints); err == nil {
