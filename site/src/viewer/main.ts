@@ -37,6 +37,7 @@ interface ViewerState {
   ended: boolean;
   hasWorkspace: boolean;
   hostAllowsInput: boolean;
+  hostAway: boolean;
   paused: boolean;
 }
 
@@ -383,6 +384,7 @@ async function boot(session: ViewerSession): Promise<void> {
     ended: false,
     hasWorkspace: false,
     hostAllowsInput: false,
+    hostAway: false,
     paused: false,
   };
   let socket: WebSocket | null = null;
@@ -767,6 +769,7 @@ async function boot(session: ViewerSession): Promise<void> {
       !state.ended &&
       !state.paused &&
       state.hostAllowsInput &&
+      !state.hostAway &&
       socket?.readyState === WebSocket.OPEN &&
       Boolean(keys.inputKey)
     );
@@ -814,6 +817,7 @@ async function boot(session: ViewerSession): Promise<void> {
     state.ready = false;
     state.hasWorkspace = false;
     state.hostAllowsInput = false;
+    state.hostAway = false;
     decryptFailureShown = false;
     updateInputAvailability();
     setConnection("connecting", t("Connecting", "正在连接"));
@@ -949,6 +953,26 @@ async function boot(session: ViewerSession): Promise<void> {
       state.ready = true;
       if (socket) startHandshakeTimer(socket, WORKSPACE_HANDSHAKE_TIMEOUT_MS);
       elements.reconnectStatus.textContent = t("Waiting for the host", "正在等待源电脑");
+      updateInputAvailability();
+      return;
+    }
+
+    if (message.t === "host") {
+      if (message.event === "away") {
+        state.hostAway = true;
+        setConnection("connecting", t("Source computer reconnecting", "源电脑正在重连"));
+        showToast(
+          t(
+            "The source computer lost the relay. Typing is paused until it returns.",
+            "源电脑和中继断开了。它回来之前，输入会先停住。",
+          ),
+          "error",
+          6_000,
+        );
+      } else if (message.event === "back") {
+        state.hostAway = false;
+        setConnection("online", t("Connected", "已连接"));
+      }
       updateInputAvailability();
       return;
     }

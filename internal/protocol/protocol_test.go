@@ -45,6 +45,17 @@ func TestGenerateMaterial(t *testing.T) {
 	if writable.OutSecret == readOnly.OutSecret || writable.RoomID == readOnly.RoomID {
 		t.Fatal("session material was reused")
 	}
+
+	resume, err := GenerateResumeSecret()
+	if err != nil {
+		t.Fatalf("GenerateResumeSecret: %v", err)
+	}
+	if got := decodedLen(t, resume); got != SecretBytes {
+		t.Fatalf("resume secret bytes = %d", got)
+	}
+	if resume == writable.OutSecret || resume == writable.InSecret {
+		t.Fatal("resume secret reused session material")
+	}
 }
 
 func TestBuildLinksKeepsSecretsInFragment(t *testing.T) {

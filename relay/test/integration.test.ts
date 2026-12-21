@@ -255,8 +255,9 @@ async function connect(room: string): Promise<TestClient> {
 async function host(
   room: string,
   auth: string,
-  options: { name?: string; ttl?: number } = {},
-): Promise<{ client: TestClient; ready: Ready }> {
+  options: { name?: string; ttl?: number; resume?: string; resumeOnly?: boolean } = {},
+): Promise<{ client: TestClient; ready: Ready; resume: string }> {
+  const resume = options.resume ?? authHash();
   const client = await connect(room);
   client.sendJson({
     v: 1,
@@ -264,10 +265,12 @@ async function host(
     role: "host",
     auth,
     name: options.name ?? "host",
+    resume,
+    ...(options.resumeOnly ? { resume_only: true } : {}),
     ...(options.ttl === undefined ? {} : { ttl: options.ttl }),
   });
   const ready = await client.nextJson<Ready>((value) => value.t === "ready");
-  return { client, ready };
+  return { client, ready, resume };
 }
 
 async function viewer(
@@ -716,10 +719,36 @@ describe("TTYBeam relay", () => {
     const viewerSession = await viewer(room, auth);
 
     hostSession.client.socket.terminate();
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(
+      await viewerSession.client.nextJson<{ t: string; event: string }>(
+        (value) => value.t === "host",
+      ),
+    ).toMatchObject({ event: "away" });
     expect(viewerSession.client.socket.readyState).toBe(WebSocket.OPEN);
 
-    const resumed = await host(room, auth, { name: "host" });
+    const takeover = await connect(room);
+    takeover.sendJson({
+      v: 1,
+      t: "hello",
+      role: "host",
+      auth,
+      name: "viewer-takeover",
+    });
+    expect(
+      await takeover.nextJson<RelayError>((value) => value.t === "error"),
+    ).toMatchObject({ code: "auth_failed" });
+    await takeover.waitClose();
+
+    const resumed = await host(room, auth, {
+      name: "host",
+      resume: hostSession.resume,
+      resumeOnly: true,
+    });
+    expect(
+      await viewerSession.client.nextJson<{ t: string; event: string }>(
+        (value) => value.t === "host",
+      ),
+    ).toMatchObject({ event: "back" });
     expect(resumed.ready).toMatchObject({
       v: 1,
       t: "ready",
@@ -760,6 +789,21 @@ describe("TTYBeam relay", () => {
         4_000,
       ),
     ).toMatchObject({ code: "room_expired" });
+
+    const staleResume = await connect(room);
+    staleResume.sendJson({
+      v: 1,
+      t: "hello",
+      role: "host",
+      auth,
+      name: "stale-resume",
+      resume: hostSession.resume,
+      resume_only: true,
+    });
+    expect(
+      await staleResume.nextJson<RelayError>((value) => value.t === "error"),
+    ).toMatchObject({ code: "room_not_found" });
+    await staleResume.waitClose();
 
     const replacement = await host(room, auth, { name: "after-expiry" });
     expect(replacement.ready).toMatchObject({

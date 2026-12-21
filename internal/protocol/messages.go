@@ -5,12 +5,14 @@ import (
 )
 
 type Hello struct {
-	V    int    `json:"v"`
-	T    string `json:"t"`
-	Role string `json:"role"`
-	Auth string `json:"auth"`
-	TTL  int    `json:"ttl,omitempty"`
-	Name string `json:"name,omitempty"`
+	V          int    `json:"v"`
+	T          string `json:"t"`
+	Role       string `json:"role"`
+	Auth       string `json:"auth"`
+	TTL        int    `json:"ttl,omitempty"`
+	Name       string `json:"name,omitempty"`
+	Resume     string `json:"resume,omitempty"`
+	ResumeOnly bool   `json:"resume_only,omitempty"`
 }
 
 type Ready struct {

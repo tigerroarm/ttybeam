@@ -19,6 +19,7 @@ import {
   randomViewerId,
   VIEWER_ID_ENCODED_BYTES,
   type ErrorMessage,
+  type HostMessage,
   type PeerMessage,
   type ReadyMessage,
   timingSafeEqualHex,
@@ -29,6 +30,7 @@ const ROOM_STORAGE_KEY = "room";
 interface StoredRoom {
   room: string;
   auth: string;
+  resumeAuth?: string;
   ttlSeconds: number;
   expiresAt: number;
   hostGraceUntil?: number;
@@ -378,6 +380,16 @@ export class Room extends DurableObject<Env> {
     if (hello.role === "host") {
       if (room !== null && room.expiresAt <= Date.now()) {
         await this.closeRoom("room_expired", "房间已过期", ws);
+        if (hello.resumeOnly) {
+          await this.reject(
+            ws,
+            pending,
+            "room_not_found",
+            "房间不存在或已过期",
+            1008,
+          );
+          return;
+        }
       }
 
       const activeHost = this.findHost();
@@ -393,7 +405,12 @@ export class Room extends DurableObject<Env> {
         return;
       }
       if (currentRoom !== null && currentRoom.expiresAt > Date.now()) {
-        if (!timingSafeEqualHex(hello.auth, currentRoom.auth)) {
+        if (
+          !timingSafeEqualHex(hello.auth, currentRoom.auth) ||
+          currentRoom.resumeAuth === undefined ||
+          hello.resume === undefined ||
+          !timingSafeEqualHex(hello.resume, currentRoom.resumeAuth)
+        ) {
           await this.reject(
             ws,
             pending,
@@ -406,6 +423,7 @@ export class Room extends DurableObject<Env> {
         const resumedRoom: StoredRoom = {
           room: currentRoom.room,
           auth: currentRoom.auth,
+          resumeAuth: currentRoom.resumeAuth,
           ttlSeconds: currentRoom.ttlSeconds,
           expiresAt: currentRoom.expiresAt,
         };
@@ -417,6 +435,7 @@ export class Room extends DurableObject<Env> {
           expiresAt: resumedRoom.expiresAt,
         });
         this.sendReady(ws, "host", resumedRoom.room);
+        this.broadcastHost("back");
         for (const viewer of this.findViewers()) {
           const viewerAttachment = this.readAttachment(viewer);
           if (
@@ -435,6 +454,17 @@ export class Room extends DurableObject<Env> {
         return;
       }
 
+      if (hello.resumeOnly) {
+        await this.reject(
+          ws,
+          pending,
+          "room_not_found",
+          "房间不存在或已过期",
+          1008,
+        );
+        return;
+      }
+
       if (currentRoom === null || currentRoom.expiresAt <= Date.now()) {
         this.closeOtherJoinedSockets(ws);
       }
@@ -442,6 +472,7 @@ export class Room extends DurableObject<Env> {
       const createdRoom: StoredRoom = {
         room: pending.room,
         auth: hello.auth,
+        ...(hello.resume === undefined ? {} : { resumeAuth: hello.resume }),
         ttlSeconds: hello.ttlSeconds,
         expiresAt: Date.now() + hello.ttlSeconds * 1_000,
       };
@@ -520,6 +551,10 @@ export class Room extends DurableObject<Env> {
     });
 
     this.sendReady(ws, "viewer", room.room, viewerId);
+    if (host === null && (await this.hostGraceActive())) {
+      const away: HostMessage = { v: PROTOCOL_VERSION, t: "host", event: "away" };
+      this.sendJson(ws, away);
+    }
     for (const peer of viewersBeforeJoin) {
       this.sendPeer(ws, "join", peer.name, peer.viewerId);
     }
@@ -753,7 +788,7 @@ export class Room extends DurableObject<Env> {
 
   private sendJson(
     ws: WebSocket,
-    value: ReadyMessage | PeerMessage | ErrorMessage,
+    value: ReadyMessage | PeerMessage | ErrorMessage | HostMessage,
   ): void {
     this.safeSend(ws, JSON.stringify(value));
   }
@@ -850,7 +885,15 @@ export class Room extends DurableObject<Env> {
       room.expiresAt,
     );
     await this.ctx.storage.put(ROOM_STORAGE_KEY, room);
+    this.broadcastHost("away");
     await this.scheduleAlarm(room.hostGraceUntil);
+  }
+
+  private broadcastHost(event: "away" | "back"): void {
+    for (const viewer of this.findViewers()) {
+      const message: HostMessage = { v: PROTOCOL_VERSION, t: "host", event };
+      this.sendJson(viewer, message);
+    }
   }
 
   private async scheduleAlarm(extraDeadline?: number): Promise<void> {

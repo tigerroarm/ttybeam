@@ -47,7 +47,7 @@ curl -fsS https://ttybeam-relay.<account-subdomain>.workers.dev/healthz
 The response should look like:
 
 ```json
-{"ok":true,"service":"ttybeam-relay","version":"0.3.3","protocol":1}
+{"ok":true,"service":"ttybeam-relay","version":"0.3.4","protocol":1}
 ```
 
 ## 3. Use a custom domain

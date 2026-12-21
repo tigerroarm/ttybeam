@@ -7,9 +7,13 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-21
+
 ### Fixed
 
-- Keep a share alive for a short window after the host relay connection drops, and let the same host resume the room.
+- Keep a share alive for a short window after the host relay connection drops, and let only that host process resume the room.
+- Resume only on the relay that already holds the room, and close the room if the host stops while it is reconnecting.
+- Pause viewer input while the host is away, and tell viewers when the host returns.
 - Let the host show the share links again with Ctrl-^.
 - Reconnect a viewer as soon as the page becomes visible again or the browser is restored from the back-forward cache.
 
@@ -163,6 +167,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - The host uses a bounded asynchronous send queue and ends the session on relay upstream
   congestion instead of blocking the local PTY.
 
+[0.3.4]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.4
 [0.3.3]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.3
 [0.3.2]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.2
 [0.3.0]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.0

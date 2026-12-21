@@ -61,6 +61,7 @@ describe("protocol validation", () => {
       auth: AUTH,
       ttlSeconds: DEFAULT_TTL_SECONDS,
       name: "工作站",
+      resumeOnly: false,
     });
 
     const viewer = parseHello(
