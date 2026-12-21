@@ -421,10 +421,19 @@ async function boot(session: ViewerSession): Promise<void> {
     connect();
   });
 
-  window.addEventListener("online", () => {
+  const resumeConnection = () => {
     if (!socket && !state.ended && !state.paused) {
       clearReconnectTimer();
+      reconnectAttempt = 0;
       connect();
+    }
+  };
+
+  window.addEventListener("online", resumeConnection);
+  window.addEventListener("pageshow", resumeConnection);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      resumeConnection();
     }
   });
 

@@ -11,6 +11,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - Keep a share alive for a short window after the host relay connection drops, and let the same host resume the room.
 - Let the host show the share links again with Ctrl-^.
+- Reconnect a viewer as soon as the page becomes visible again or the browser is restored from the back-forward cache.
 
 ## [0.3.3] - 2026-12-21
 
