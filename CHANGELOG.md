@@ -9,6 +9,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Added
 
+- Let the host extend a running share by 30 minutes with Ctrl-_, up to two hours from the start.
 - Let the host switch the local view to a terminal created from the browser with Ctrl-\.
 - Attach the other panes in the current tmux window with `ttybeam attach`.
 
