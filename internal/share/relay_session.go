@@ -523,18 +523,6 @@ func (h *hostSession) locallyFocused(sessionID string) bool {
 	return focus == sessionID
 }
 
-func (h *hostSession) writeLocal(chunk []byte) {
-	h.streamMu.Lock()
-	out := h.localOut
-	h.streamMu.Unlock()
-	if out == nil || len(chunk) == 0 {
-		return
-	}
-	if _, err := out.Write(chunk); err != nil {
-		h.report(localizedErrorf("could not write to the local terminal: %w", "写入本地终端失败: %w", err))
-	}
-}
-
 func (h *hostSession) writeLocalInput(data []byte) {
 	h.streamMu.Lock()
 	focus := h.localFocus
@@ -583,13 +571,14 @@ func (h *hostSession) focusLocalSession(sessionID string) {
 	h.localFocus = sessionID
 	snapshot := session.ring.Snapshot()
 	title := session.title
-	h.streamMu.Unlock()
-
-	_, _ = out.Write([]byte("\x1b[2J\x1b[H"))
+	// Reset modes left by the previous session, then replay this one while
+	// output publication is still excluded.
+	_, _ = out.Write([]byte("\x1bc"))
 	if len(snapshot) > 0 {
 		_, _ = out.Write(snapshot)
 	}
 	_, _ = fmt.Fprintf(out, "\r\n[%s]\r\n", title)
+	h.streamMu.Unlock()
 }
 
 func (h *hostSession) serveSession(session *workspaceSession, localOut io.Writer) {
@@ -604,9 +593,6 @@ func (h *hostSession) serveSession(session *workspaceSession, localOut io.Writer
 		n, err := session.backend.Read(buffer)
 		if n > 0 {
 			chunk := append([]byte(nil), buffer[:n]...)
-			if h.locallyFocused(session.id) {
-				h.writeLocal(chunk)
-			}
 			if publishErr := h.publishSession(session.id, chunk); publishErr != nil && !errors.Is(publishErr, errOutboundBackpressure) {
 				h.report(publishErr)
 			}
@@ -642,10 +628,27 @@ func (h *hostSession) publishSession(sid string, chunk []byte) error {
 		return nil
 	}
 	session.ring.Write(chunk)
+	h.writeLocalLocked(sid, chunk)
 	if h.viewers.Load() <= 0 || h.closed.Load() {
 		return nil
 	}
 	return h.sendOutputJSONLocked(protocol.NewTerm(sid, chunk))
+}
+
+func (h *hostSession) writeLocalLocked(sessionID string, chunk []byte) {
+	if h.localOut == nil || len(chunk) == 0 {
+		return
+	}
+	focus := h.localFocus
+	if focus == "" {
+		focus = h.initialID
+	}
+	if focus != sessionID {
+		return
+	}
+	if _, err := h.localOut.Write(chunk); err != nil {
+		h.report(localizedErrorf("could not write to the local terminal: %w", "写入本地终端失败: %w", err))
+	}
 }
 
 func (h *hostSession) resizeSession(sid string, cols, rows int) error {
