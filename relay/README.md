@@ -25,15 +25,15 @@ relay 只管理房间、presence 和消息转发，不解析会话 ID、终端�
 当前公共入口（免费体验，无 SLA）：
 
 ```text
-wss://ttybeam-relay.difanmu.workers.dev/ws
-wss://relay.difan.dpdns.org/ws                 # 可选自定义域入口
+wss://relay.difan.dpdns.org/ws
+wss://ttybeam-relay.difanmu.workers.dev/ws     # workers.dev 备用入口
 ```
 
 本 checkout 不包含托管账号凭据。公共入口可能因额度、网络或部署状态变化而不可用；
 问题时请以目标账号的实际 deploy 输出和健康检查为准：
 
 ```sh
-curl -fsS https://ttybeam-relay.difanmu.workers.dev/healthz
+curl -fsS https://relay.difan.dpdns.org/healthz
 ```
 
 ## 协议边界

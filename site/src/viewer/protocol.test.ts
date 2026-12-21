@@ -168,17 +168,26 @@ describe("relay URL normalization", () => {
 
   it("adds the documented fallback only for the default public relay", () => {
     const defaults = candidateRelayUrls(
+      "wss://relay.difan.dpdns.org/ws",
+      "wss://ttybeam-relay.difanmu.workers.dev/ws",
+      roomId,
+    );
+    expect(defaults).toHaveLength(2);
+    expect(defaults[0]).toContain("relay.difan.dpdns.org");
+    expect(defaults[1]).toContain("ttybeam-relay.difanmu.workers.dev");
+
+    const workersDev = candidateRelayUrls(
       "wss://ttybeam-relay.difanmu.workers.dev/ws",
       "wss://relay.difan.dpdns.org/ws",
       roomId,
     );
-    expect(defaults).toHaveLength(2);
-    expect(defaults[0]).toContain("ttybeam-relay.difanmu.workers.dev");
-    expect(defaults[1]).toContain("relay.difan.dpdns.org");
+    expect(workersDev).toHaveLength(2);
+    expect(workersDev[0]).toContain("ttybeam-relay.difanmu.workers.dev");
+    expect(workersDev[1]).toContain("relay.difan.dpdns.org");
 
     const custom = candidateRelayUrls(
       "wss://relay.example/ws",
-      "wss://relay.difan.dpdns.org/ws",
+      "wss://ttybeam-relay.difanmu.workers.dev/ws",
       roomId,
     );
     expect(custom).toHaveLength(1);
