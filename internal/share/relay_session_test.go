@@ -17,6 +17,7 @@ func TestEnqueueMessageBackpressure(t *testing.T) {
 	t.Parallel()
 
 	session := newHostSession(Config{}, protocol.Material{}, nil)
+	session.enqueueWait = 20 * time.Millisecond
 	for index := 0; index < outboundQueueCapacity; index++ {
 		if err := session.enqueueMessage(websocket.BinaryMessage, []byte{1}); err != nil {
 			t.Fatalf("enqueue %d: %v", index, err)

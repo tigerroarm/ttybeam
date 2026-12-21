@@ -68,7 +68,7 @@ func RunWithStreams(ctx context.Context, cfg Config, streams Streams) error {
 	if err != nil {
 		return err
 	}
-	endpoint, err := relay.Endpoint(cfg.RelayURL, material.RoomID)
+	endpoints, err := relay.CandidateEndpoints(cfg.RelayURL, material.RoomID)
 	if err != nil {
 		return err
 	}
@@ -95,8 +95,11 @@ func RunWithStreams(ctx context.Context, cfg Config, streams Streams) error {
 		_ = terminal.Close()
 		return err
 	}
-	if err := session.connect(ctx, endpoint); err != nil {
+	endpoint, err := session.connectAny(ctx, endpoints)
+	if err != nil {
 		session.close()
+		_ = terminal.Kill()
+		_ = terminal.Close()
 		return err
 	}
 	session.startWriter()
@@ -212,8 +215,7 @@ func RunWithStreams(ctx context.Context, cfg Config, streams Streams) error {
 		reason = text("relay connection failed", "中继连接异常")
 	}
 
-	session.sendWorkspaceEnd(reason)
-	session.close()
+	session.finish(reason)
 
 	restoreRaw()
 	restoreRaw = func() {}
@@ -309,7 +311,7 @@ func handleResizes(input *os.File, host *hostSession, signals <-chan os.Signal) 
 			continue
 		}
 		last = size
-		if err := host.resizeInitial(int(size.Cols), int(size.Rows)); err != nil {
+		if err := host.resizeLocalSessions(int(size.Cols), int(size.Rows)); err != nil {
 			host.report(err)
 			return
 		}

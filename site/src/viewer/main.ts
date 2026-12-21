@@ -12,7 +12,7 @@ import {
   isViewerId,
   isWaveEmbeddedViewer,
   isWorkspaceSessionId,
-  normalizeRelayUrl,
+  candidateRelayUrls,
   openHostFrame,
   openOutputSequenceAccepted,
   parseViewerSession,
@@ -364,7 +364,8 @@ async function boot(session: ViewerSession): Promise<void> {
     : t("Read-only workspace · TTYBeam", "只读工作区 · TTYBeam");
 
   const configuredRelay = window.TTYBEAM_RELAY || import.meta.env.VITE_RELAY_URL || "";
-  const relayUrl = normalizeRelayUrl(configuredRelay, session.roomId);
+  const relayUrls = candidateRelayUrls(configuredRelay, window.TTYBEAM_RELAY_FALLBACK || "", session.roomId);
+  let relayIndex = 0;
   const [authHex, keys] = await Promise.all([
     sha256TextHex(session.outSecret),
     deriveSessionKeys(session.outSecret, session.inSecret, session.roomId),
@@ -410,7 +411,6 @@ async function boot(session: ViewerSession): Promise<void> {
   elements.retryButton.addEventListener("click", () => {
     reconnectAttempt = 0;
     state.paused = false;
-    lastOutputSeq = null;
     connect();
   });
 
@@ -817,7 +817,7 @@ async function boot(session: ViewerSession): Promise<void> {
     );
     else hideOverlay();
 
-    const ws = new WebSocket(relayUrl);
+    const ws = new WebSocket(relayUrls[relayIndex] ?? relayUrls[0]);
     socket = ws;
     ws.binaryType = "arraybuffer";
 
@@ -868,6 +868,11 @@ async function boot(session: ViewerSession): Promise<void> {
       if (state.paused) {
         setConnection("error", t("Connection paused", "连接已暂停"));
         elements.reconnectStatus.textContent = t("Waiting for a manual retry", "等待手动重试");
+        return;
+      }
+      if (!previouslyUsable && !state.hasWorkspace && relayIndex + 1 < relayUrls.length) {
+        relayIndex += 1;
+        connect();
         return;
       }
       scheduleReconnect();
@@ -1253,9 +1258,6 @@ async function boot(session: ViewerSession): Promise<void> {
         `工作区剩余约 ${Math.ceil(payload.ttl / 60)} 分钟`,
       );
     }
-    if (writable && !state.hostAllowsInput) {
-      showToast(t("The source computer does not allow remote input.", "源电脑没有开放远程输入。"), "error");
-    }
     updateInputAvailability();
   }
 
@@ -1558,6 +1560,12 @@ async function boot(session: ViewerSession): Promise<void> {
   }
 
   function pauseForRelayError(code: string): void {
+    if (code === "room_closed" || code === "room_expired") {
+      endWorkspace(code === "room_expired"
+        ? t("This share has expired.", "这次分享已经过期。")
+        : t("The host ended this workspace.", "源电脑已经结束这次工作区。"));
+      return;
+    }
     state.ready = false;
     state.paused = true;
     updateInputAvailability();
@@ -1569,6 +1577,14 @@ async function boot(session: ViewerSession): Promise<void> {
       room_not_found: t(
         "The host may have stopped sharing, or this link may have expired.",
         "源电脑可能已停止分享，或者链接过期了。",
+      ),
+      room_closed: t(
+        "The host ended this workspace.",
+        "源电脑已经结束这次工作区。",
+      ),
+      room_expired: t(
+        "This share has expired.",
+        "这次分享已经过期。",
       ),
       auth_failed: t(
         "This link is incomplete or does not belong to the current share.",
@@ -1583,12 +1599,12 @@ async function boot(session: ViewerSession): Promise<void> {
     const text = Object.hasOwn(messages, code)
       ? messages[code]
       : t("The connection ended before the workspace opened.", "工作区打开前，连接已中止。");
-    const title = code === "room_not_found"
+    const title = code === "room_not_found" || code === "room_closed" || code === "room_expired"
       ? t("This share is no longer available", "这次分享已不可用")
       : code === "room_full"
         ? t("This workspace is full", "工作区连接数已满")
         : t("Could not connect to the workspace", "未能连接工作区");
-    const hint = code === "room_not_found" || code === "auth_failed"
+    const hint = code === "room_not_found" || code === "room_closed" || code === "room_expired" || code === "auth_failed"
       ? t("Ask the host for a fresh link and open it in this browser.", "请让源电脑重新分享，再用当前浏览器打开新链接。")
       : t("Try again in a moment. If it persists, ask the host to check the share.", "稍后重试。如果仍无法连接，请让源电脑检查分享。");
     rejectConnection(title, text, hint);

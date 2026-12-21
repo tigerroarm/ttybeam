@@ -200,7 +200,7 @@ viewer input:
 The ciphertext contains UTF-8 JSON:
 
 ```json
-{"t":"workspace","name":"host","writable":true,"ttl":1800,"sessions":[{"id":"<sid>","title":"~/code","cols":120,"rows":36,"closable":true,"kind":"pty"}]}
+{"t":"workspace","name":"host","writable":true,"ttl":1800,"sessions":[{"id":"<sid>","title":"~/code","cols":120,"rows":36,"closable":false,"kind":"pty"}]}
 {"t":"session","event":"add","session":{"id":"<sid>","title":"Terminal 2","cols":120,"rows":36,"closable":true,"kind":"pty"}}
 {"t":"session","event":"remove","session":{"id":"<sid>","title":"Terminal 2","cols":120,"rows":36,"closable":true,"kind":"pty"}}
 {"t":"session","event":"error","message":"..."}

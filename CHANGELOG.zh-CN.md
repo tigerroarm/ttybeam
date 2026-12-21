@@ -5,6 +5,17 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### 修复
+
+- viewer 加入或中继变慢导致主机发送队列积压时，不再结束整次分享。
+- 主机关闭中继连接前先送出 `session/ended`。
+- 默认 `workers.dev` 入口不可达时，回退到文档中的自定义域中继。
+- 手动重试时保留输出序号高水位；`seq=0` 可重新开始快照回放；`room_closed` / `room_expired` 显示为工作区已结束。
+- 拒绝中继无法接受的主机名，并把不足一秒的 TTL 对齐到整秒。
+- 主机窗口变化时同步调整所有本地 PTY；先订阅 Wave 面板再取快照；粘贴恢复时保留 Wave embed 和语言参数。
+
 ## [0.3.2] - 2026-12-11
 
 ### 修复

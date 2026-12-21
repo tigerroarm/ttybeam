@@ -41,7 +41,7 @@ curl -fsS https://ttybeam-relay.<account-subdomain>.workers.dev/healthz
 返回内容应类似：
 
 ```json
-{"ok":true,"service":"ttybeam-relay","version":"0.3.0","protocol":1}
+{"ok":true,"service":"ttybeam-relay","version":"0.3.2","protocol":1}
 ```
 
 ## 3. 使用自定义域名

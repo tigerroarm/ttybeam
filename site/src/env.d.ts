@@ -8,4 +8,5 @@ interface ImportMeta {
 
 interface Window {
   readonly TTYBEAM_RELAY?: string;
+  readonly TTYBEAM_RELAY_FALLBACK?: string;
 }

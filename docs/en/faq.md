@@ -6,8 +6,9 @@ English | [Chinese](../faq.md)
 
 ### What is TTYBeam?
 
-TTYBeam puts a live terminal workspace in a browser. Anyone with the link can switch, watch,
-and type. It does not stream the desktop, browser windows, notifications, or other apps.
+TTYBeam puts a live terminal workspace in a browser. A writable link can switch, watch,
+and type. A read-only link can switch and watch, but cannot type. It does not stream the
+desktop, browser windows, notifications, or other apps.
 
 The main path starts Bash, Zsh, Fish, or another command on the host. The current adapter for
 already-running panes supports Wave Terminal 0.14.5.

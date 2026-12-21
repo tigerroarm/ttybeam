@@ -199,6 +199,7 @@ func TestLanguageDefaultsToEnglish(t *testing.T) {
 	}
 	if help := usage(parsed.language); !strings.Contains(help, "Usage:") ||
 		!strings.Contains(help, "ttybeam attach") ||
+		!strings.Contains(help, "ttybeam wave join") ||
 		!strings.Contains(help, "--shell") {
 		t.Fatalf("English help is missing headings:\n%s", help)
 	}
@@ -215,6 +216,7 @@ func TestLanguageFollowsChineseLocale(t *testing.T) {
 	}
 	if help := usage(parsed.language); !strings.Contains(help, "用法:") ||
 		!strings.Contains(help, "ttybeam attach") ||
+		!strings.Contains(help, "ttybeam wave join") ||
 		!strings.Contains(help, "--shell") ||
 		strings.Contains(help, "Your terminal workspace") {
 		t.Fatalf("Chinese help is missing headings:\n%s", help)

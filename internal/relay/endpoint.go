@@ -8,6 +8,44 @@ import (
 
 const DefaultURL = "wss://ttybeam-relay.difanmu.workers.dev/ws"
 
+// FallbackURL is the documented custom-domain public relay. Hosts and viewers
+// try it when the default workers.dev entry is unreachable.
+const FallbackURL = "wss://relay.difan.dpdns.org/ws"
+
+func CandidateBases(base string) []string {
+	base = strings.TrimSpace(base)
+	if base == "" {
+		base = DefaultURL
+	}
+	bases := []string{base}
+	if sameRelayBase(base, DefaultURL) && !sameRelayBase(base, FallbackURL) {
+		bases = append(bases, FallbackURL)
+	}
+	return bases
+}
+
+func CandidateEndpoints(base, roomID string) ([]string, error) {
+	candidates := CandidateBases(base)
+	endpoints := make([]string, 0, len(candidates))
+	for _, candidate := range candidates {
+		endpoint, err := Endpoint(candidate, roomID)
+		if err != nil {
+			return nil, err
+		}
+		endpoints = append(endpoints, endpoint)
+	}
+	return endpoints, nil
+}
+
+func sameRelayBase(left, right string) bool {
+	leftURL, leftErr := url.Parse(strings.TrimSpace(left))
+	rightURL, rightErr := url.Parse(strings.TrimSpace(right))
+	if leftErr != nil || rightErr != nil {
+		return strings.EqualFold(strings.TrimSpace(left), strings.TrimSpace(right))
+	}
+	return strings.EqualFold(leftURL.Host, rightURL.Host)
+}
+
 // Endpoint normalizes a relay base URL and attaches the room id to the query.
 // A bare host gets the protocol's standard /ws path.
 func Endpoint(base, roomID string) (string, error) {

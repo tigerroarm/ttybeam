@@ -177,7 +177,9 @@ export class SnapshotAssembler {
 
     const seq = candidate.seq as number;
 
-    if (this.active && seq < this.nextSeq) {
+    if (this.active && seq === 0) {
+      this.reset();
+    } else if (this.active && seq < this.nextSeq) {
       return this.ignored(seq, "duplicate");
     }
     if (this.active && seq > this.nextSeq) {
@@ -295,6 +297,27 @@ export function parseViewerSession(
 
 export function isWaveEmbeddedViewer(search: string): boolean {
   return new URLSearchParams(search).get("embed") === "wave";
+}
+
+export const DEFAULT_PUBLIC_RELAY = "wss://ttybeam-relay.difanmu.workers.dev/ws";
+export const FALLBACK_PUBLIC_RELAY = "wss://relay.difan.dpdns.org/ws";
+
+export function candidateRelayUrls(configuredUrl: string, fallbackUrl: string, roomId: string): string[] {
+  const primary = normalizeRelayUrl(configuredUrl, roomId);
+  const urls = [primary];
+  const fallback = fallbackUrl.trim();
+  if (!fallback) {
+    return urls;
+  }
+  try {
+    const secondary = normalizeRelayUrl(fallback, roomId);
+    if (secondary !== primary && new URL(primary).host === new URL(normalizeRelayUrl(DEFAULT_PUBLIC_RELAY, roomId)).host) {
+      urls.push(secondary);
+    }
+  } catch {
+    return urls;
+  }
+  return urls;
 }
 
 export function normalizeRelayUrl(configuredUrl: string, roomId: string): string {

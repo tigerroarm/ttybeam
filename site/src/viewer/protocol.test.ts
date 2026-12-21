@@ -16,6 +16,7 @@ import {
   inputAAD,
   isViewerId,
   isWaveEmbeddedViewer,
+  candidateRelayUrls,
   normalizeRelayUrl,
   openHostFrame,
   openOutputSequenceAccepted,
@@ -163,6 +164,24 @@ describe("relay URL normalization", () => {
     const url = new URL(normalizeRelayUrl("http://localhost:8787", roomId));
     expect(url.protocol).toBe("ws:");
     expect(url.pathname).toBe("/ws");
+  });
+
+  it("adds the documented fallback only for the default public relay", () => {
+    const defaults = candidateRelayUrls(
+      "wss://ttybeam-relay.difanmu.workers.dev/ws",
+      "wss://relay.difan.dpdns.org/ws",
+      roomId,
+    );
+    expect(defaults).toHaveLength(2);
+    expect(defaults[0]).toContain("ttybeam-relay.difanmu.workers.dev");
+    expect(defaults[1]).toContain("relay.difan.dpdns.org");
+
+    const custom = candidateRelayUrls(
+      "wss://relay.example/ws",
+      "wss://relay.difan.dpdns.org/ws",
+      roomId,
+    );
+    expect(custom).toHaveLength(1);
   });
 });
 
@@ -386,18 +405,6 @@ describe("snapshot assembly", () => {
     });
     expect(first).toMatchObject({ kind: "reset", seq: 0 });
 
-    const duplicate = assembler.accept({
-      t: "snapshot",
-      seq: 0,
-      last: false,
-      d: "aGVs",
-    });
-    expect(duplicate).toMatchObject({
-      kind: "ignored",
-      reason: "duplicate",
-      expectedSeq: 1,
-    });
-
     const gap = assembler.accept({
       t: "snapshot",
       seq: 2,
@@ -409,6 +416,14 @@ describe("snapshot assembly", () => {
       reason: "out_of_order",
       expectedSeq: 1,
     });
+
+    const restart = assembler.accept({
+      t: "snapshot",
+      seq: 0,
+      last: false,
+      d: "bmV3",
+    });
+    expect(restart).toMatchObject({ kind: "reset", seq: 0 });
 
     const second = assembler.accept({
       t: "snapshot",
