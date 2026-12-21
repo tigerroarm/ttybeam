@@ -19,7 +19,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Reject host names the relay cannot accept, and align fractional TTLs to whole seconds.
 - Resize every local PTY on host window changes, subscribe to Wave panes before taking snapshots, and keep Wave embed/language query parameters during paste recovery.
 - Refuse Wave attach when the bridge pane cannot be identified, and keep input writes from racing a closed terminal.
-- Retry the healthy public relay after a later viewer reconnect, and keep waiting briefly when a room is not ready yet.
+- Retry the healthy public relay after a later viewer reconnect, and retry twice when a room is not ready yet.
 - Let a phone scroll a wide host terminal, keep status toasts off the shortcut row, and add paste plus Ctrl-D, Ctrl-Z, and Ctrl-L.
 - Stop a newly created terminal from switching every other viewer's active tab.
 - Document that Ctrl-] ends a share and Ctrl-C goes to the shared terminal.

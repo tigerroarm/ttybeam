@@ -1600,7 +1600,7 @@ async function boot(session: ViewerSession): Promise<void> {
   }
 
   function pauseForRelayError(code: string): void {
-    if (code === "room_not_found" && roomMisses < 5) {
+    if (code === "room_not_found" && roomMisses < 2) {
       roomMisses += 1;
       scheduleReconnect();
       return;
