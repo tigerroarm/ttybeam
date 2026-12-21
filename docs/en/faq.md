@@ -177,7 +177,8 @@ browser connection.
 
 The viewer does not resize the terminal the host is already using. That terminal keeps the
 host size, and existing Wave panes keep their Wave size. A terminal created from the browser
-uses the current viewer size, so a phone can open a shell that fits its screen. Later host
+uses the current viewer size, so a phone can open a shell that fits its screen. In a tmux
+share, that new pane is split from the helper pane running `ttybeam attach`. Later host
 window changes do not resize that new terminal.
 
 A narrow phone may need horizontal scrolling for the host terminal. The browser does not
