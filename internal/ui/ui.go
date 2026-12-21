@@ -110,8 +110,8 @@ func Render(w io.Writer, info SessionInfo, opts Options) error {
 	)
 	fmt.Fprintf(&b, "  %s\n", paint(opts.Color, muted,
 		tr(lang,
-			"Show links: Ctrl-^ · End locally: Ctrl-] · or exit the shared shell",
-			"重新显示链接：Ctrl-^  ·  本地结束分享：Ctrl-]  ·  或退出被分享的 shell")))
+			"Show links: Ctrl-^ · End locally: Ctrl-] · exiting the first shell ends the share only if no other terminal is open",
+			"重新显示链接：Ctrl-^  ·  本地结束分享：Ctrl-]  ·  只有没有其他终端时，退出第一个 shell 才会结束分享")))
 
 	fmt.Fprintln(&b)
 	_, err := io.WriteString(w, b.String())
