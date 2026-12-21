@@ -54,6 +54,8 @@ type hostSession struct {
 	endpoint     string
 	cfg          Config
 	started      time.Time
+	expiresAt    time.Time
+	extended     chan struct{}
 
 	viewers   atomic.Int32
 	closed    atomic.Bool
@@ -94,6 +96,8 @@ func newHostSession(cfg Config, material protocol.Material, codec *wire.Codec) *
 		material:    material,
 		cfg:         cfg,
 		started:     time.Now(),
+		expiresAt:   time.Now().Add(cfg.TTL),
+		extended:    make(chan struct{}, 1),
 		errCh:       make(chan error, 1),
 		initialEnd:  make(chan int, 1),
 		viewerSeq:   protocol.NewViewerSequenceTracker(),
@@ -439,6 +443,7 @@ func (h *hostSession) handleControl(payload []byte) {
 		ViewerID string `json:"viewer_id"`
 		Code     string `json:"code"`
 		Message  string `json:"message"`
+		TTL      int    `json:"ttl"`
 	}
 	if err := json.Unmarshal(payload, &message); err != nil {
 		return
@@ -454,6 +459,8 @@ func (h *hostSession) handleControl(payload []byte) {
 		case "leave":
 			h.handleViewerLeave(message.ViewerID)
 		}
+	case "extended":
+		h.applyExtendedTTL(message.TTL)
 	case "error":
 		h.report(localizedErrorf("relay rejected the session %s: %s", "中继拒绝会话 %s: %s", message.Code, message.Message))
 	}
@@ -970,11 +977,65 @@ func (h *hostSession) metaLocked(session *workspaceSession) protocol.Meta {
 }
 
 func (h *hostSession) ttlSecondsLocked() int {
-	remaining := h.cfg.TTL - time.Since(h.started)
+	remaining := time.Until(h.expiresAt)
 	if remaining <= 0 {
 		return 0
 	}
 	return int((remaining + time.Second - 1) / time.Second)
+}
+
+func (h *hostSession) deadline() time.Time {
+	h.streamMu.Lock()
+	defer h.streamMu.Unlock()
+	return h.expiresAt
+}
+
+func (h *hostSession) Extended() <-chan struct{} {
+	return h.extended
+}
+
+func (h *hostSession) RequestExtend() {
+	h.streamMu.Lock()
+	remaining := h.ttlSecondsLocked()
+	maxRemaining := int(time.Until(h.started.Add(time.Duration(protocol.MaxTTLSeconds) * time.Second)).Seconds())
+	h.streamMu.Unlock()
+	if remaining < 1 || maxRemaining <= remaining {
+		return
+	}
+	want := remaining + 30*60
+	if want > maxRemaining {
+		want = maxRemaining
+	}
+	if want > protocol.MaxTTLSeconds {
+		want = protocol.MaxTTLSeconds
+	}
+	payload, err := json.Marshal(map[string]any{"v": protocol.Version, "t": "extend", "ttl": want})
+	if err != nil {
+		return
+	}
+	_ = h.enqueueMessage(websocket.TextMessage, payload)
+}
+
+func (h *hostSession) applyExtendedTTL(ttl int) {
+	if ttl < 1 {
+		return
+	}
+	h.streamMu.Lock()
+	h.expiresAt = time.Now().Add(time.Duration(ttl) * time.Second)
+	ids := append([]string(nil), h.order...)
+	h.streamMu.Unlock()
+	for _, sid := range ids {
+		h.streamMu.Lock()
+		session := h.sessions[sid]
+		if session != nil && !session.closed && h.viewers.Load() > 0 && !h.closed.Load() {
+			_ = h.sendOutputJSONLocked(h.metaLocked(session))
+		}
+		h.streamMu.Unlock()
+	}
+	select {
+	case h.extended <- struct{}{}:
+	default:
+	}
 }
 
 func (h *hostSession) sendOutputJSONLocked(message any) error {

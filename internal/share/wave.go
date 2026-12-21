@@ -225,8 +225,9 @@ func RunWave(ctx context.Context, cfg Config, opts WaveConfig, streams Streams) 
 		defer ui.RestoreWindowTitle(humanOut)
 	}
 
-	timer := time.NewTimer(time.Until(host.started.Add(cfg.TTL)))
+	timer := time.NewTimer(time.Until(host.deadline()))
 	defer timer.Stop()
+	watchExtendShortcut(runCtx, streams.In, host.RequestExtend)
 	exitCode := 0
 	var reason string
 	var runErr error
@@ -242,6 +243,8 @@ waveLoop:
 			exitCode = 124
 			reason = text("share expired", "有效期已到")
 			break waveLoop
+		case <-host.Extended():
+			resetShareTimer(timer, host)
 		case err := <-host.Errors():
 			reconnectCtx, cancel := context.WithCancel(runCtx)
 			result := make(chan error, 1)
@@ -259,6 +262,8 @@ waveLoop:
 				exitCode = 124
 				reason = text("share expired", "有效期已到")
 				break waveLoop
+			case <-host.Extended():
+				resetShareTimer(timer, host)
 			case err := <-bridge.fatal:
 				cancel()
 				<-result

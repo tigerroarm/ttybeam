@@ -680,6 +680,15 @@ describe("TTYBeam relay", () => {
         (value) => value.t === "error",
       ),
     ).toMatchObject({ code: "binary_required" });
+
+    const extendRoom = roomId();
+    const extendHost = await host(extendRoom, authHash(), { ttl: 60 });
+    extendHost.client.sendJson({ v: 1, t: "extend", ttl: 600 });
+    const extended = await extendHost.client.nextJson<{ t: string; ttl: number }>(
+      (value) => value.t === "extended",
+    );
+    expect(extended.ttl).toBeGreaterThan(60);
+    expect(extended.ttl).toBeLessThanOrEqual(600);
   });
 
   it("allows eight viewers and rejects the ninth", async () => {

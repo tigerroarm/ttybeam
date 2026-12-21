@@ -184,14 +184,14 @@ func RunWithStreams(ctx context.Context, cfg Config, streams Streams) error {
 	go session.serveSession(initialSession, localOut)
 	go copyLocalInput(streams.In, session, stopRequested, func() {
 		printShareLinks(humanOut, humanMu, links, cfg.Writable)
-	})
+	}, session.RequestExtend)
 
 	resizeCh := make(chan os.Signal, 1)
 	signal.Notify(resizeCh, syscall.SIGWINCH)
 	defer signal.Stop(resizeCh)
 	go handleResizes(streams.In, session, resizeCh)
 
-	timer := time.NewTimer(time.Until(session.started.Add(cfg.TTL)))
+	timer := time.NewTimer(time.Until(session.deadline()))
 	defer timer.Stop()
 
 	exitCode := 0
@@ -213,6 +213,8 @@ loop:
 			exitCode = 124
 			reason = text("share expired", "有效期已到")
 			break loop
+		case <-session.Extended():
+			resetShareTimer(timer, session)
 		case waitCode := <-session.InitialEnded():
 			exitCode = waitCode
 			reason = text("shell exited", "shell 已退出")
@@ -240,6 +242,8 @@ loop:
 				exitCode = 124
 				reason = text("share expired", "有效期已到")
 				break loop
+			case <-session.Extended():
+				resetShareTimer(timer, session)
 			case waitCode := <-session.InitialEnded():
 				cancel()
 				<-result
@@ -313,19 +317,57 @@ func writeJSONSession(w io.Writer, cfg Config, material protocol.Material, links
 	})
 }
 
-func copyLocalInput(input io.Reader, host *hostSession, stop chan<- struct{}, reprint func()) {
+func resetShareTimer(timer *time.Timer, host *hostSession) {
+	if !timer.Stop() {
+		select {
+		case <-timer.C:
+		default:
+		}
+	}
+	timer.Reset(time.Until(host.deadline()))
+}
+
+func watchExtendShortcut(ctx context.Context, input io.Reader, extend func()) {
+	if input == nil || extend == nil {
+		return
+	}
+	go func() {
+		buffer := make([]byte, 256)
+		for {
+			if ctx.Err() != nil {
+				return
+			}
+			n, err := input.Read(buffer)
+			if n > 0 && bytes.IndexByte(buffer[:n], 0x1f) >= 0 {
+				extend()
+			}
+			if err != nil {
+				return
+			}
+		}
+	}()
+}
+
+func copyLocalInput(input io.Reader, host *hostSession, stop chan<- struct{}, reprint func(), extend func()) {
 	buffer := make([]byte, 4096)
 	for {
 		n, err := input.Read(buffer)
 		if n > 0 {
 			remaining := buffer[:n]
 			for len(remaining) > 0 {
-				forward, shouldStop, shouldReprint, shouldCycle := splitLocalInput(remaining)
+				forward, shouldStop, shouldReprint, shouldCycle, shouldExtend := splitLocalInput(remaining)
 				if len(forward) > 0 {
 					host.writeLocalInput(forward)
 				}
 				if shouldCycle {
 					host.cycleLocalFocus()
+					remaining = remaining[len(forward)+1:]
+					continue
+				}
+				if shouldExtend {
+					if extend != nil {
+						extend()
+					}
 					remaining = remaining[len(forward)+1:]
 					continue
 				}
@@ -352,25 +394,26 @@ func copyLocalInput(input io.Reader, host *hostSession, stop chan<- struct{}, re
 	}
 }
 
-func splitLocalInput(data []byte) ([]byte, bool, bool, bool) {
+func splitLocalInput(data []byte) ([]byte, bool, bool, bool, bool) {
 	stopAt := bytes.IndexByte(data, 0x1d)
 	reprintAt := bytes.IndexByte(data, 0x1e)
 	cycleAt := bytes.IndexByte(data, 0x1c)
+	extendAt := bytes.IndexByte(data, 0x1f)
 	next := -1
 	kind := ""
 	for _, candidate := range []struct {
 		at   int
 		kind string
-	}{{stopAt, "stop"}, {reprintAt, "reprint"}, {cycleAt, "cycle"}} {
+	}{{stopAt, "stop"}, {reprintAt, "reprint"}, {cycleAt, "cycle"}, {extendAt, "extend"}} {
 		if candidate.at >= 0 && (next < 0 || candidate.at < next) {
 			next = candidate.at
 			kind = candidate.kind
 		}
 	}
 	if next < 0 {
-		return data, false, false, false
+		return data, false, false, false, false
 	}
-	return data[:next], kind == "stop", kind == "reprint", kind == "cycle"
+	return data[:next], kind == "stop", kind == "reprint", kind == "cycle", kind == "extend"
 }
 
 func printShareLinks(out io.Writer, mu *sync.Mutex, links protocol.Links, writable bool) {

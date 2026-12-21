@@ -101,6 +101,7 @@ removes them on `peer leave`. Rules:
   enforces that limit; the relay does not parse session IDs or count sessions.
 - A normal host close ends the room immediately. If the host connection drops unexpectedly, the room stays open for 60 seconds so the same host can resume. The host hello carries a resume hash that is not part of either share link. A share-link holder cannot become the host. Viewers stay connected during that window and are told when the host is away. If the host does not return, the room closes. A reconnect hello sets `resume_only` and must not create a new room.
 - The default TTL is 30 minutes; the maximum is two hours.
+- After hello, the host may send `{"v":1,"t":"extend","ttl":<seconds>}`. The relay extends the room only up to two hours from when the room was created, updates every connection, and replies `{"v":1,"t":"extended","ttl":<remaining seconds>}`. Viewers still cannot send text after hello.
 - Each room uses one Cloudflare Durable Object instance.
 - After a successful hello, the relay's first server message must be `ready`. A viewer must
   not send or process binary frames before `ready`.

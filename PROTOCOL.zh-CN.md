@@ -96,6 +96,7 @@ host 的 `ready` 不含 `viewer_id`；host 从 viewer 的 `peer join` 学习其�
   relay 不解析会话 ID，也不单独统计会话数量。
 - host 正常关闭时，房间立即结束。如果 host 连接异常断开，房间会保留 60 秒，同一 host 可以恢复。host 的 hello 带有恢复哈希，这个哈希不在任何分享链接里，拿到链接的人不能变成 host。这段时间内 viewer 保持连接，并会收到 host 暂时离开的通知。host 没有回来时，房间才关闭。重连 hello 会设置 `resume_only`，不能新建房间。
 - 默认 TTL 30 分钟，最大 2 小时。
+- hello 之后，host 可以发送 `{"v":1,"t":"extend","ttl":<秒>}`。relay 最多把房间延长到创建后的两小时，更新每条连接，并回复 `{"v":1,"t":"extended","ttl":<剩余秒数>}`。viewer 在 hello 之后仍然不能发送文本。
 - Cloudflare Durable Object 每个房间一个实例。
 - 成功 hello 后，relay 的第一条服务端消息必须是 `ready`；在 `ready` 之前
   viewer 不得发送或处理二进制帧。

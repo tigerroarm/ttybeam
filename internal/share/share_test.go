@@ -17,6 +17,7 @@ func TestSplitLocalInput(t *testing.T) {
 		stop    bool
 		reprint bool
 		cycle   bool
+		extend  bool
 	}{
 		{name: "ordinary input", input: []byte("echo ok\r"), forward: []byte("echo ok\r")},
 		{name: "ctrl bracket stops", input: []byte{0x1d}, forward: []byte{}, stop: true},
@@ -25,13 +26,14 @@ func TestSplitLocalInput(t *testing.T) {
 		{name: "bytes before reprint are forwarded", input: []byte("echo ok\x1e"), forward: []byte("echo ok"), reprint: true},
 		{name: "bytes after reprint stay available", input: []byte("\x1eecho later"), forward: []byte{}, reprint: true},
 		{name: "ctrl backslash cycles local view", input: []byte{0x1c}, forward: []byte{}, cycle: true},
+		{name: "ctrl underscore extends the share", input: []byte{0x1f}, forward: []byte{}, extend: true},
 	}
 
 	for _, test := range tests {
 		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			forward, stop, reprint, cycle := splitLocalInput(test.input)
+			forward, stop, reprint, cycle, extend := splitLocalInput(test.input)
 			if !bytes.Equal(forward, test.forward) {
 				t.Fatalf("forward = %q, want %q", forward, test.forward)
 			}
@@ -43,6 +45,9 @@ func TestSplitLocalInput(t *testing.T) {
 			}
 			if cycle != test.cycle {
 				t.Fatalf("cycle = %v, want %v", cycle, test.cycle)
+			}
+			if extend != test.extend {
+				t.Fatalf("extend = %v, want %v", extend, test.extend)
 			}
 		})
 	}
