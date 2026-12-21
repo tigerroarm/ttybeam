@@ -773,14 +773,11 @@ async function boot(session: ViewerSession): Promise<void> {
       return;
     }
 
-    let nextFontSize = activeFontSize;
-    if (screenWidth > availableWidth) {
-      nextFontSize = Math.max(6, Math.floor(((activeFontSize * availableWidth) / screenWidth) * 10) / 10);
-    } else if (activeFontSize < 11.5 && screenWidth < availableWidth * 0.95) {
-      nextFontSize = Math.min(
-        11.5,
-        Math.floor(((activeFontSize * availableWidth * 0.98) / screenWidth) * 10) / 10,
-      );
+    // Keep phone text readable. A host terminal that is wider than the screen
+    // scrolls sideways instead of shrinking toward an unreadable size.
+    let nextFontSize = 11.5;
+    if (activeFontSize > 11.5 && screenWidth <= availableWidth) {
+      nextFontSize = 11.5;
     }
 
     if (Math.abs(nextFontSize - activeFontSize) >= 0.1) {
