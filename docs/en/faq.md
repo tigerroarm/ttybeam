@@ -186,7 +186,7 @@ resize the source terminal the host is sitting in.
 
 ### What happens if the host disconnects, sleeps, or exits?
 
-If the host process exits or the TTL expires, the share ends. If only the relay connection drops, the host tries to resume the same room for about a minute. Only that host process can resume; a share link cannot take over the room. Viewers stay on the last screen, typing pauses, and the terminals return after the host comes back.
+If the host process exits or the TTL expires, the share ends. Exiting the first shell ends the share only when no other terminal is still open. If only the relay connection drops, the host tries to resume the same room for about a minute. Only that host process can resume; a share link cannot take over the room. Viewers stay on the last screen, typing pauses, and the terminals return after the host comes back.
 
 ### Why is a TUI incomplete after reconnect?
 

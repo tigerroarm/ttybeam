@@ -59,18 +59,20 @@ type hostSession struct {
 	closed    atomic.Bool
 	viewerSeq *protocol.ViewerSequenceTracker
 
-	streamMu   sync.Mutex
-	writeMu    sync.Mutex
-	inputMu    sync.Mutex
-	closeMu    sync.Once
-	writerMu   sync.Once
-	callbackMu sync.RWMutex
-	sessions   map[string]*workspaceSession
-	order      []string
-	initialID  string
-	creating   int
-	sessionSeq int
-	initialEnd chan int
+	streamMu      sync.Mutex
+	writeMu       sync.Mutex
+	inputMu       sync.Mutex
+	closeMu       sync.Once
+	writerMu      sync.Once
+	callbackMu    sync.RWMutex
+	sessions      map[string]*workspaceSession
+	order         []string
+	initialID     string
+	creating      int
+	sessionSeq    int
+	initialEnd    chan int
+	workspaceIdle chan struct{}
+	initialGone   atomic.Bool
 
 	outbound    chan outboundMessage
 	writerStop  chan struct{}
@@ -90,17 +92,18 @@ type hostSession struct {
 
 func newHostSession(cfg Config, material protocol.Material, codec *wire.Codec) *hostSession {
 	return &hostSession{
-		codec:       codec,
-		material:    material,
-		cfg:         cfg,
-		started:     time.Now(),
-		errCh:       make(chan error, 1),
-		initialEnd:  make(chan int, 1),
-		viewerSeq:   protocol.NewViewerSequenceTracker(),
-		sessions:    make(map[string]*workspaceSession),
-		outbound:    make(chan outboundMessage, outboundQueueCapacity),
-		writerStop:  make(chan struct{}),
-		enqueueWait: outboundEnqueueWait,
+		codec:         codec,
+		material:      material,
+		cfg:           cfg,
+		started:       time.Now(),
+		errCh:         make(chan error, 1),
+		initialEnd:    make(chan int, 1),
+		workspaceIdle: make(chan struct{}, 1),
+		viewerSeq:     protocol.NewViewerSequenceTracker(),
+		sessions:      make(map[string]*workspaceSession),
+		outbound:      make(chan outboundMessage, outboundQueueCapacity),
+		writerStop:    make(chan struct{}),
+		enqueueWait:   outboundEnqueueWait,
 	}
 }
 
@@ -393,6 +396,59 @@ func (h *hostSession) InitialEnded() <-chan int {
 	return h.initialEnd
 }
 
+func (h *hostSession) WorkspaceIdle() <-chan struct{} {
+	return h.workspaceIdle
+}
+
+func (h *hostSession) focusFirstLiveSession() {
+	h.streamMu.Lock()
+	next := ""
+	for _, sid := range h.order {
+		if session := h.sessions[sid]; session != nil && !session.closed {
+			next = sid
+			break
+		}
+	}
+	h.streamMu.Unlock()
+	if next != "" {
+		h.focusLocalSession(next)
+	}
+}
+
+func (h *hostSession) HasLiveSessions() bool {
+	h.streamMu.Lock()
+	defer h.streamMu.Unlock()
+	return len(h.sessions) > 0 || h.creating > 0
+}
+
+func (h *hostSession) noteInitialGone() {
+	h.initialGone.Store(true)
+	h.noteWorkspaceIdle()
+}
+
+// claimIdleShutdown ends the share only when the first shell is gone and no
+// terminal is alive or still being created. The check and the close flag share
+// streamMu with session creation, so a create that starts during shutdown loses.
+func (h *hostSession) claimIdleShutdown() bool {
+	h.streamMu.Lock()
+	defer h.streamMu.Unlock()
+	if !h.initialGone.Load() || len(h.sessions) > 0 || h.creating > 0 || h.closed.Load() {
+		return false
+	}
+	h.closed.Store(true)
+	return true
+}
+
+func (h *hostSession) noteWorkspaceIdle() {
+	if !h.initialGone.Load() || h.HasLiveSessions() {
+		return
+	}
+	select {
+	case h.workspaceIdle <- struct{}{}:
+	default:
+	}
+}
+
 func (h *hostSession) Errors() <-chan error {
 	return h.errCh
 }
@@ -616,7 +672,11 @@ func (h *hostSession) serveSession(session *workspaceSession, localOut io.Writer
 		case h.initialEnd <- code:
 		default:
 		}
+		if h.HasLiveSessions() {
+			h.focusFirstLiveSession()
+		}
 	}
+	h.noteWorkspaceIdle()
 }
 
 func (h *hostSession) publishSession(sid string, chunk []byte) error {
@@ -724,6 +784,7 @@ func (h *hostSession) createRemoteSession(cols, rows int) {
 		h.sendSessionError(text(
 			fmt.Sprintf("Could not create a terminal: %v", err),
 			fmt.Sprintf("创建终端失败：%v", err)))
+		h.noteWorkspaceIdle()
 		return
 	}
 
@@ -735,6 +796,7 @@ func (h *hostSession) createRemoteSession(cols, rows int) {
 		h.creating--
 		h.streamMu.Unlock()
 		h.sendSessionError(err.Error())
+		h.noteWorkspaceIdle()
 		return
 	}
 
@@ -744,6 +806,7 @@ func (h *hostSession) createRemoteSession(cols, rows int) {
 		h.streamMu.Unlock()
 		_ = terminal.Kill()
 		_ = terminal.Close()
+		h.noteWorkspaceIdle()
 		return
 	}
 	h.sessions[session.id] = session
