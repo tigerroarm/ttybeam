@@ -46,11 +46,14 @@ type outboundMessage struct {
 }
 
 type hostSession struct {
-	ws       *websocket.Conn
-	codec    *wire.Codec
-	material protocol.Material
-	cfg      Config
-	started  time.Time
+	ws           *websocket.Conn
+	codec        *wire.Codec
+	material     protocol.Material
+	resumeSecret string
+	resumeOnly   bool
+	endpoint     string
+	cfg          Config
+	started      time.Time
 
 	viewers   atomic.Int32
 	closed    atomic.Bool
@@ -71,6 +74,8 @@ type hostSession struct {
 
 	outbound    chan outboundMessage
 	writerStop  chan struct{}
+	writerDone  chan struct{}
+	readerDone  chan struct{}
 	enqueueWait time.Duration
 
 	errCh     chan error
@@ -104,6 +109,7 @@ func (h *hostSession) connectAny(ctx context.Context, endpoints []string) (strin
 	for index, endpoint := range endpoints {
 		err := h.connect(ctx, endpoint)
 		if err == nil {
+			h.endpoint = endpoint
 			return endpoint, nil
 		}
 		last = err
@@ -113,6 +119,105 @@ func (h *hostSession) connectAny(ctx context.Context, endpoints []string) (strin
 		}
 	}
 	return "", last
+}
+
+func (h *hostSession) reconnect(ctx context.Context, _ []string) error {
+	if err := h.dropConnection(ctx); err != nil {
+		return err
+	}
+	h.resumeOnly = true
+	defer func() { h.resumeOnly = false }()
+	for {
+		select {
+		case <-h.errCh:
+		default:
+			h.resetAfterFailedConnect()
+			h.viewerSeq = protocol.NewViewerSequenceTracker()
+			h.viewers.Store(0)
+			return h.dialUntil(ctx, h.resumeEndpoints())
+		}
+	}
+}
+
+func (h *hostSession) resumeEndpoints() []string {
+	if h.endpoint == "" {
+		return nil
+	}
+	return []string{h.endpoint}
+}
+
+func (h *hostSession) dropConnection(ctx context.Context) error {
+	h.closed.Store(true)
+	if h.ws != nil {
+		_ = h.ws.Close()
+	}
+	select {
+	case <-h.writerStop:
+	default:
+		close(h.writerStop)
+	}
+	if err := h.waitForConnectionLoops(ctx); err != nil {
+		return err
+	}
+	h.ws = nil
+	return nil
+}
+
+func (h *hostSession) dialUntil(ctx context.Context, endpoints []string) error {
+	deadline := time.Now().Add(45 * time.Second)
+	var last error
+	for {
+		if _, err := h.connectAny(ctx, endpoints); err == nil {
+			for {
+				select {
+				case <-h.errCh:
+				default:
+					h.startWriter()
+					h.startReader()
+					return nil
+				}
+			}
+		} else {
+			last = err
+		}
+		if !time.Now().Before(deadline) {
+			return last
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+		}
+		h.resetAfterFailedConnect()
+	}
+}
+
+func (h *hostSession) waitForConnectionLoops(ctx context.Context) error {
+	deadline := time.NewTimer(12 * time.Second)
+	defer deadline.Stop()
+	for _, done := range []chan struct{}{h.readerDone, h.writerDone} {
+		if done == nil {
+			continue
+		}
+		select {
+		case <-done:
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-deadline.C:
+			return localizedError("timed out waiting for the previous relay connection to stop", "等待上一条中继连接结束超时")
+		}
+	}
+	return nil
+}
+
+func (h *hostSession) startReader() {
+	conn := h.ws
+	done := make(chan struct{})
+	h.readerDone = done
+	go func() {
+		defer close(done)
+		h.readLoop(conn)
+	}()
 }
 
 func (h *hostSession) resetAfterFailedConnect() {
@@ -143,14 +248,27 @@ func (h *hostSession) connect(ctx context.Context, endpoint string) error {
 	}
 	h.ws = conn
 	h.ws.SetReadLimit(1 << 20)
+	stopHandshake := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stopHandshake()
 
+	if err := h.ensureResumeSecret(); err != nil {
+		h.abortConnect()
+		return err
+	}
+	ttl := h.ttlSecondsLocked()
+	if ttl < 1 {
+		h.abortConnect()
+		return localizedError("share expired", "有效期已到")
+	}
 	hello := protocol.Hello{
-		V:    protocol.Version,
-		T:    "hello",
-		Role: "host",
-		Auth: protocol.Auth(h.material.OutSecret),
-		TTL:  int(h.cfg.TTL / time.Second),
-		Name: h.cfg.Name,
+		V:          protocol.Version,
+		T:          "hello",
+		Role:       "host",
+		Auth:       protocol.Auth(h.material.OutSecret),
+		TTL:        ttl,
+		Name:       h.cfg.Name,
+		Resume:     protocol.Auth(h.resumeSecret),
+		ResumeOnly: h.resumeOnly,
 	}
 	if err := h.writeJSONDirect(hello); err != nil {
 		h.abortConnect()
@@ -190,6 +308,18 @@ func (h *hostSession) connect(ctx context.Context, endpoint string) error {
 	return nil
 }
 
+func (h *hostSession) ensureResumeSecret() error {
+	if h.resumeSecret != "" {
+		return nil
+	}
+	secret, err := protocol.GenerateResumeSecret()
+	if err != nil {
+		return err
+	}
+	h.resumeSecret = secret
+	return nil
+}
+
 func (h *hostSession) abortConnect() {
 	if h.ws != nil {
 		_ = h.ws.Close()
@@ -199,14 +329,19 @@ func (h *hostSession) abortConnect() {
 
 func (h *hostSession) startWriter() {
 	h.writerMu.Do(func() {
+		conn := h.ws
+		stop := h.writerStop
+		done := make(chan struct{})
+		h.writerDone = done
 		go func() {
+			defer close(done)
 			for {
 				select {
-				case <-h.writerStop:
+				case <-stop:
 					h.drainOutbound()
 					return
 				case message := <-h.outbound:
-					if err := h.writeMessageDirect(message.messageType, message.payload); err != nil {
+					if err := h.writeMessageOn(conn, message.messageType, message.payload); err != nil {
 						if !h.closed.Load() {
 							h.report(localizedErrorf("could not send a relay message: %w", "发送中继消息失败: %w", err))
 						}
@@ -271,11 +406,14 @@ func (h *hostSession) setCreateSessionCallback(callback func(cols, rows int)) {
 	h.createSess = callback
 }
 
-func (h *hostSession) readLoop() {
+func (h *hostSession) readLoop(conn *websocket.Conn) {
+	if conn == nil {
+		return
+	}
 	for {
-		messageType, payload, err := h.ws.ReadMessage()
+		messageType, payload, err := conn.ReadMessage()
 		if err != nil {
-			if !h.closed.Load() {
+			if !h.closed.Load() && h.ws == conn {
 				h.report(localizedErrorf("relay connection closed: %w", "中继连接已断开: %w", err))
 			}
 			return
@@ -616,9 +754,34 @@ func (h *hostSession) sendWorkspaceEnd(reason string) {
 }
 
 func (h *hostSession) finish(reason string) {
+	if h.ws == nil {
+		h.closeDisconnectedRoom()
+	}
 	h.sendWorkspaceEnd(reason)
 	h.flushOutbound(outboundFlushWait)
 	h.close()
+}
+
+func (h *hostSession) closeDisconnectedRoom() {
+	if h.endpoint == "" || h.resumeSecret == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	h.resumeOnly = true
+	h.closed.Store(false)
+	err := h.connect(ctx, h.endpoint)
+	h.resumeOnly = false
+	if err != nil {
+		return
+	}
+	if h.ws != nil {
+		deadline := time.Now().Add(time.Second)
+		_ = h.ws.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""), deadline)
+		_ = h.ws.Close()
+		h.ws = nil
+	}
+	h.closed.Store(true)
 }
 
 func (h *hostSession) sendWorkspaceLocked(viewerID string) error {
@@ -883,18 +1046,22 @@ func (h *hostSession) drainOutbound() {
 }
 
 func (h *hostSession) writeMessageDirect(messageType int, payload []byte) error {
+	return h.writeMessageOn(h.ws, messageType, payload)
+}
+
+func (h *hostSession) writeMessageOn(conn *websocket.Conn, messageType int, payload []byte) error {
 	h.writeMu.Lock()
 	defer h.writeMu.Unlock()
 	if h.closed.Load() {
 		return net.ErrClosed
 	}
-	if h.ws == nil {
+	if conn == nil || h.ws != conn {
 		return net.ErrClosed
 	}
-	if err := h.ws.SetWriteDeadline(time.Now().Add(10 * time.Second)); err != nil {
+	if err := conn.SetWriteDeadline(time.Now().Add(10 * time.Second)); err != nil {
 		return err
 	}
-	return h.ws.WriteMessage(messageType, payload)
+	return conn.WriteMessage(messageType, payload)
 }
 
 func (h *hostSession) report(err error) {

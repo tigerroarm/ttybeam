@@ -53,6 +53,16 @@ func Auth(outSecret string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// GenerateResumeSecret creates the host-only secret used to resume a room.
+// Viewers never receive this value, so a share link cannot take over the host.
+func GenerateResumeSecret() (string, error) {
+	secret, err := randomToken(SecretBytes)
+	if err != nil {
+		return "", fmt.Errorf("generate resume secret: %w", err)
+	}
+	return secret, nil
+}
+
 func randomToken(size int) (string, error) {
 	raw := make([]byte, size)
 	if _, err := rand.Read(raw); err != nil {

@@ -7,6 +7,16 @@
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-21
+
+### 修复
+
+- 主机与中继的连接断开后，短暂保留房间，并且只有该主机进程可以恢复。
+- 重连只回到已经保存该房间的中继；主机在重连期间结束分享时，房间会马上关闭。
+- 主机暂时离开时，查看页暂停输入，主机回来后再恢复。
+- 主机可以按 Ctrl-^ 重新显示分享链接。
+- 页面重新可见，或从往返缓存恢复时，查看页会马上重连。
+
 ## [0.3.3] - 2026-12-21
 
 ### 修复
@@ -136,6 +146,7 @@
 - 浏览器自动重连保留已接受的输出高水位，降低恶意 relay 用旧首帧扰乱重连的风险。
 - host 使用有界异步发送队列；relay 上行拥塞时结束会话并保护本地 PTY，而不是阻塞 shell。
 
+[0.3.4]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.4
 [0.3.3]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.3
 [0.3.2]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.2
 [0.3.0]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.0

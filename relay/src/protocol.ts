@@ -1,11 +1,12 @@
 export const PROTOCOL_VERSION = 1 as const;
-export const RELAY_VERSION = "0.3.3";
+export const RELAY_VERSION = "0.3.4";
 
 export const DEFAULT_TTL_SECONDS = 1_800;
 export const MAX_TTL_SECONDS = 7_200;
 export const MAX_VIEWERS = 8;
 export const MAX_FRAME_BYTES = 128 * 1024;
 export const HELLO_TIMEOUT_MS = 5_000;
+export const HOST_GRACE_MS = 60_000;
 export const MAX_HELLO_BYTES = 4_096;
 export const MAX_NAME_LENGTH = 128;
 
@@ -50,6 +51,12 @@ export interface ErrorMessage {
   message: string;
 }
 
+export interface HostMessage {
+  v: typeof PROTOCOL_VERSION;
+  t: "host";
+  event: "away" | "back";
+}
+
 export type ParsedHello =
   | {
       ok: true;
@@ -57,6 +64,8 @@ export type ParsedHello =
       auth: string;
       ttlSeconds: number;
       name: string;
+      resume?: string;
+      resumeOnly: boolean;
     }
   | {
       ok: true;
@@ -171,12 +180,25 @@ export function parseHello(raw: string): ParsedHello {
     };
   }
 
+  let resume: string | undefined;
+  if (record.resume !== undefined) {
+    if (typeof record.resume !== "string" || !AUTH_PATTERN.test(record.resume)) {
+      return invalidHello("resume 必须是 64 位十六进制 SHA-256");
+    }
+    resume = record.resume.toLowerCase();
+  }
+  if (record.resume_only !== undefined && typeof record.resume_only !== "boolean") {
+    return invalidHello("resume_only 必须是布尔值");
+  }
+
   return {
     ok: true,
     role: "host",
     auth,
     ttlSeconds,
     name: nameResult.name,
+    ...(resume === undefined ? {} : { resume }),
+    resumeOnly: record.resume_only === true,
   };
 }
 

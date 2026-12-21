@@ -255,8 +255,9 @@ async function connect(room: string): Promise<TestClient> {
 async function host(
   room: string,
   auth: string,
-  options: { name?: string; ttl?: number } = {},
-): Promise<{ client: TestClient; ready: Ready }> {
+  options: { name?: string; ttl?: number; resume?: string; resumeOnly?: boolean } = {},
+): Promise<{ client: TestClient; ready: Ready; resume: string }> {
+  const resume = options.resume ?? authHash();
   const client = await connect(room);
   client.sendJson({
     v: 1,
@@ -264,10 +265,12 @@ async function host(
     role: "host",
     auth,
     name: options.name ?? "host",
+    resume,
+    ...(options.resumeOnly ? { resume_only: true } : {}),
     ...(options.ttl === undefined ? {} : { ttl: options.ttl }),
   });
   const ready = await client.nextJson<Ready>((value) => value.t === "ready");
-  return { client, ready };
+  return { client, ready, resume };
 }
 
 async function viewer(
@@ -330,6 +333,8 @@ beforeAll(async () => {
       "--log-level",
       "error",
       "--show-interactive-dev-session=false",
+      "--var",
+      "HOST_GRACE_MS:400",
     ],
     {
       cwd: process.cwd(),
@@ -707,28 +712,63 @@ describe("TTYBeam relay", () => {
     hostSession.client.close();
   });
 
-  it("closes viewers when the host disconnects", async () => {
+  it("lets the same host resume before the room closes", async () => {
     const room = roomId();
     const auth = authHash();
     const hostSession = await host(room, auth);
     const viewerSession = await viewer(room, auth);
 
-    hostSession.client.close();
+    hostSession.client.socket.terminate();
     expect(
-      await viewerSession.client.nextJson<RelayError>(
-        (value) => value.t === "error",
+      await viewerSession.client.nextJson<{ t: string; event: string }>(
+        (value) => value.t === "host",
       ),
-    ).toMatchObject({ code: "room_closed" });
-    await viewerSession.client.waitClose();
+    ).toMatchObject({ event: "away" });
+    expect(viewerSession.client.socket.readyState).toBe(WebSocket.OPEN);
 
-    const replacement = await host(room, authHash(), { name: "replacement" });
-    expect(replacement.ready).toMatchObject({
+    const takeover = await connect(room);
+    takeover.sendJson({
+      v: 1,
+      t: "hello",
+      role: "host",
+      auth,
+      name: "viewer-takeover",
+    });
+    expect(
+      await takeover.nextJson<RelayError>((value) => value.t === "error"),
+    ).toMatchObject({ code: "auth_failed" });
+    await takeover.waitClose();
+
+    const resumed = await host(room, auth, {
+      name: "host",
+      resume: hostSession.resume,
+      resumeOnly: true,
+    });
+    expect(
+      await viewerSession.client.nextJson<{ t: string; event: string }>(
+        (value) => value.t === "host",
+      ),
+    ).toMatchObject({ event: "back" });
+    expect(resumed.ready).toMatchObject({
       v: 1,
       t: "ready",
       role: "host",
       room,
     });
-    replacement.client.close();
+    const peer = await resumed.client.nextJson<Peer>((value) => value.t === "peer");
+    expect(peer).toMatchObject({
+      event: "join",
+      viewer_id: viewerSession.ready.viewer_id,
+    });
+
+    resumed.client.close();
+    expect(
+      await viewerSession.client.nextJson<RelayError>(
+        (value) => value.t === "error",
+        8_000,
+      ),
+    ).toMatchObject({ code: "room_closed" });
+    await viewerSession.client.waitClose();
   });
 
   it("expires a room at its negotiated TTL", async () => {
@@ -749,6 +789,21 @@ describe("TTYBeam relay", () => {
         4_000,
       ),
     ).toMatchObject({ code: "room_expired" });
+
+    const staleResume = await connect(room);
+    staleResume.sendJson({
+      v: 1,
+      t: "hello",
+      role: "host",
+      auth,
+      name: "stale-resume",
+      resume: hostSession.resume,
+      resume_only: true,
+    });
+    expect(
+      await staleResume.nextJson<RelayError>((value) => value.t === "error"),
+    ).toMatchObject({ code: "room_not_found" });
+    await staleResume.waitClose();
 
     const replacement = await host(room, auth, { name: "after-expiry" });
     expect(replacement.ready).toMatchObject({

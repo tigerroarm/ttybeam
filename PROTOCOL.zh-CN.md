@@ -94,7 +94,7 @@ host 的 `ready` 不含 `viewer_id`；host 从 viewer 的 `peer join` 学习其�
 - room 不存在、auth 不匹配、重复 host、超过 8 个 viewer：拒绝。
 - 一个房间只承载一个工作区；工作区最多 24 个终端会话。会话上限由 host 本地执行，
   relay 不解析会话 ID，也不单独统计会话数量。
-- host 断开后房间立即关闭。
+- host 正常关闭时，房间立即结束。如果 host 连接异常断开，房间会保留 60 秒，同一 host 可以恢复。host 的 hello 带有恢复哈希，这个哈希不在任何分享链接里，拿到链接的人不能变成 host。这段时间内 viewer 保持连接，并会收到 host 暂时离开的通知。host 没有回来时，房间才关闭。重连 hello 会设置 `resume_only`，不能新建房间。
 - 默认 TTL 30 分钟，最大 2 小时。
 - Cloudflare Durable Object 每个房间一个实例。
 - 成功 hello 后，relay 的第一条服务端消息必须是 `ready`；在 `ready` 之前

@@ -153,7 +153,7 @@ func RunWithStreams(ctx context.Context, cfg Config, streams Streams) error {
 		})
 	}
 
-	go session.readLoop()
+	session.startReader()
 
 	restoreRaw := func() {}
 	defer func() {
@@ -182,7 +182,9 @@ func RunWithStreams(ctx context.Context, cfg Config, streams Streams) error {
 
 	stopRequested := make(chan struct{}, 1)
 	go session.serveSession(initialSession, localOut)
-	go copyLocalInput(streams.In, terminal, session, stopRequested)
+	go copyLocalInput(streams.In, terminal, session, stopRequested, func() {
+		printShareLinks(humanOut, humanMu, links, cfg.Writable)
+	})
 
 	resizeCh := make(chan os.Signal, 1)
 	signal.Notify(resizeCh, syscall.SIGWINCH)
@@ -196,23 +198,64 @@ func RunWithStreams(ctx context.Context, cfg Config, streams Streams) error {
 	var reason string
 	var runErr error
 
-	select {
-	case <-ctx.Done():
-		exitCode = 130
-		reason = text("received a stop signal", "收到结束信号")
-	case <-stopRequested:
-		exitCode = 130
-		reason = text("local stop shortcut", "本地结束快捷键已触发")
-	case <-timer.C:
-		exitCode = 124
-		reason = text("share expired", "有效期已到")
-	case waitCode := <-session.InitialEnded():
-		exitCode = waitCode
-		reason = text("shell exited", "shell 已退出")
-	case err := <-session.Errors():
-		runErr = err
-		exitCode = 1
-		reason = text("relay connection failed", "中继连接异常")
+loop:
+	for {
+		select {
+		case <-ctx.Done():
+			exitCode = 130
+			reason = text("received a stop signal", "收到结束信号")
+			break loop
+		case <-stopRequested:
+			exitCode = 130
+			reason = text("local stop shortcut", "本地结束快捷键已触发")
+			break loop
+		case <-timer.C:
+			exitCode = 124
+			reason = text("share expired", "有效期已到")
+			break loop
+		case waitCode := <-session.InitialEnded():
+			exitCode = waitCode
+			reason = text("shell exited", "shell 已退出")
+			break loop
+		case err := <-session.Errors():
+			reconnectCtx, cancel := context.WithCancel(ctx)
+			result := make(chan error, 1)
+			go func() { result <- session.reconnect(reconnectCtx, endpoints) }()
+			select {
+			case <-ctx.Done():
+				cancel()
+				<-result
+				exitCode = 130
+				reason = text("received a stop signal", "收到结束信号")
+				break loop
+			case <-stopRequested:
+				cancel()
+				<-result
+				exitCode = 130
+				reason = text("local stop shortcut", "本地结束快捷键已触发")
+				break loop
+			case <-timer.C:
+				cancel()
+				<-result
+				exitCode = 124
+				reason = text("share expired", "有效期已到")
+				break loop
+			case waitCode := <-session.InitialEnded():
+				cancel()
+				<-result
+				exitCode = waitCode
+				reason = text("shell exited", "shell 已退出")
+				break loop
+			case reconnectErr := <-result:
+				cancel()
+				if reconnectErr != nil {
+					runErr = err
+					exitCode = 1
+					reason = text("relay connection failed", "中继连接异常")
+					break loop
+				}
+			}
+		}
 	}
 
 	session.finish(reason)
@@ -270,23 +313,34 @@ func writeJSONSession(w io.Writer, cfg Config, material protocol.Material, links
 	})
 }
 
-func copyLocalInput(input io.Reader, terminal *pty.Session, host *hostSession, stop chan<- struct{}) {
+func copyLocalInput(input io.Reader, terminal *pty.Session, host *hostSession, stop chan<- struct{}, reprint func()) {
 	buffer := make([]byte, 4096)
 	for {
 		n, err := input.Read(buffer)
 		if n > 0 {
-			forward, shouldStop := splitLocalInput(buffer[:n])
-			if len(forward) > 0 {
-				host.inputMu.Lock()
-				_, _ = terminal.Write(forward)
-				host.inputMu.Unlock()
-			}
-			if shouldStop {
-				select {
-				case stop <- struct{}{}:
-				default:
+			remaining := buffer[:n]
+			for len(remaining) > 0 {
+				forward, shouldStop, shouldReprint := splitLocalInput(remaining)
+				if len(forward) > 0 {
+					host.inputMu.Lock()
+					_, _ = terminal.Write(forward)
+					host.inputMu.Unlock()
 				}
-				return
+				if shouldReprint {
+					if reprint != nil {
+						reprint()
+					}
+					remaining = remaining[len(forward)+1:]
+					continue
+				}
+				if shouldStop {
+					select {
+					case stop <- struct{}{}:
+					default:
+					}
+					return
+				}
+				break
 			}
 		}
 		if err != nil {
@@ -295,12 +349,34 @@ func copyLocalInput(input io.Reader, terminal *pty.Session, host *hostSession, s
 	}
 }
 
-func splitLocalInput(data []byte) ([]byte, bool) {
-	index := bytes.IndexByte(data, 0x1d)
-	if index < 0 {
-		return data, false
+func splitLocalInput(data []byte) ([]byte, bool, bool) {
+	stopAt := bytes.IndexByte(data, 0x1d)
+	reprintAt := bytes.IndexByte(data, 0x1e)
+	switch {
+	case stopAt < 0 && reprintAt < 0:
+		return data, false, false
+	case reprintAt >= 0 && (stopAt < 0 || reprintAt < stopAt):
+		return data[:reprintAt], false, true
+	default:
+		return data[:stopAt], true, false
 	}
-	return data[:index], true
+}
+
+func printShareLinks(out io.Writer, mu *sync.Mutex, links protocol.Links, writable bool) {
+	if out == nil {
+		return
+	}
+	if mu != nil {
+		mu.Lock()
+		defer mu.Unlock()
+	}
+	fmt.Fprint(out, "\r\n")
+	if writable && links.Writable != "" {
+		fmt.Fprintf(out, "  %s\r\n  %s\r\n", text("Workspace link · writable", "工作区链接 · 可操作"), links.Writable)
+	}
+	if links.ReadOnly != "" {
+		fmt.Fprintf(out, "  %s\r\n  %s\r\n", text("Read-only link", "只读链接"), links.ReadOnly)
+	}
 }
 
 func handleResizes(input *os.File, host *hostSession, signals <-chan os.Signal) {
