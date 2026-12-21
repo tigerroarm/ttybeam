@@ -12,22 +12,21 @@ The command starts `$SHELL`, connects to the relay, and prints a link. Open that
 
 ## Install
 
-Homebrew on macOS and Linux:
-
-```sh
-brew install tigerroarm/tap/ttybeam
-```
-
-The release publishes prebuilt bottles for Apple Silicon and Intel macOS. If Homebrew falls
-back to a source build, run `brew update` to refresh the tap before trying again.
-
 Install script:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/tigerroarm/ttybeam/main/install.sh | sh
 ```
 
-The script downloads the current platform's archive from the latest GitHub Release, checks it against `SHA256SUMS`, and installs to `~/.local/bin`.
+The script downloads the current platform's archive from the latest GitHub Release, checks it against `SHA256SUMS`, and installs to `~/.local/bin`. Use this path when you want the current release.
+
+Homebrew on macOS and Linux:
+
+```sh
+brew install tigerroarm/tap/ttybeam
+```
+
+The tap can lag the latest GitHub Release. After installing, run `ttybeam --version`. Homebrew 0.3.2 cannot reach the current public relay; use the install script if that is the version you have. If Homebrew falls back to a source build, run `brew update` to refresh the tap before trying again.
 
 Build from source:
 
@@ -58,7 +57,7 @@ ttybeam share -- ssh build-box
 ttybeam share -- vim
 ```
 
-The command after `--` belongs to the first terminal only. If that process exits, the share ends.
+The command after `--` belongs to the first terminal only. If that process exits, the share ends only when no other terminal is still open.
 
 ## Share settings
 
@@ -87,11 +86,19 @@ The browser opens with a tab for each terminal:
 
 Every viewer shares the same workspace. Up to 8 browser connections and 24 terminals are allowed.
 
-## Existing terminals in Wave
+## Existing terminals in tmux or Wave
 
-The commands above create terminals owned by TTYBeam. The current adapter for existing panes supports Wave Terminal 0.14.5.
+The commands above create terminals owned by TTYBeam. Existing panes can be attached from tmux or from Wave Terminal 0.14.5.
 
-Run this inside a Wave terminal pane:
+Inside tmux, open a helper pane and run:
+
+```sh
+ttybeam attach
+```
+
+TTYBeam shares the other panes in the current tmux window and leaves out the pane running the bridge. Ending the share leaves those panes running.
+
+Inside a Wave terminal pane, run the same command:
 
 ```sh
 ttybeam attach

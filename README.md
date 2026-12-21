@@ -81,23 +81,21 @@ The Wave bridge uses Wave's internal local RPC, not a stable public plugin API. 
 
 ## Install
 
-Homebrew:
-
-```sh
-brew install tigerroarm/tap/ttybeam
-```
-
-Releases publish prebuilt Homebrew bottles for Apple Silicon and Intel macOS, so a normal
-install does not compile TTYBeam or require a full local toolchain. If Homebrew still tries
-to build from source, run `brew update` to refresh the tap and try again.
-
 Install script:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/tigerroarm/ttybeam/main/install.sh | sh
 ```
 
-The script downloads the latest GitHub Release, checks the archive against `SHA256SUMS`, and installs to `~/.local/bin`. It follows your shell locale; set `TTYBEAM_LANG=en` or `TTYBEAM_LANG=zh` to choose the installer language.
+The script downloads the latest GitHub Release, checks the archive against `SHA256SUMS`, and installs to `~/.local/bin`. It follows your shell locale; set `TTYBEAM_LANG=en` or `TTYBEAM_LANG=zh` to choose the installer language. Use this path when you want the current release.
+
+Homebrew:
+
+```sh
+brew install tigerroarm/tap/ttybeam
+```
+
+The tap can lag the latest GitHub Release. Check `ttybeam --version` after installing. A Homebrew build of 0.3.2 cannot reach the current public relay; if that is the version you have, use the install script instead. Releases publish prebuilt Homebrew bottles for Apple Silicon and Intel macOS when the tap is current. If Homebrew still tries to build from source, run `brew update` to refresh the tap and try again.
 
 From source:
 

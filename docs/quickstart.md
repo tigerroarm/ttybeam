@@ -12,22 +12,21 @@ ttybeam
 
 ## 安装
 
-macOS 和 Linux 用 Homebrew：
-
-```sh
-brew install tigerroarm/tap/ttybeam
-```
-
-发布里带有 Apple Silicon 和 Intel macOS 的预编译 bottle。如果 Homebrew 仍然尝试从源码
-构建，先运行 `brew update` 刷新 tap，再试一次。
-
 安装脚本：
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/tigerroarm/ttybeam/main/install.sh | sh
 ```
 
-脚本会从最新的 GitHub Release 下载当前平台的压缩包，用 `SHA256SUMS` 校验，再安装到 `~/.local/bin`。
+脚本会从最新的 GitHub Release 下载当前平台的压缩包，用 `SHA256SUMS` 校验，再安装到 `~/.local/bin`。要安装当前版本，用这条路径。
+
+macOS 和 Linux 也可以用 Homebrew：
+
+```sh
+brew install tigerroarm/tap/ttybeam
+```
+
+tap 可能落后于最新的 GitHub Release。装完后运行 `ttybeam --version`。Homebrew 若装到 0.3.2，连不上当前的公共中继，请改用安装脚本。如果 Homebrew 仍然尝试从源码构建，先运行 `brew update` 刷新 tap，再试一次。
 
 从源码构建：
 
@@ -58,7 +57,7 @@ ttybeam share -- ssh build-box
 ttybeam share -- vim
 ```
 
-`--` 后面的命令只用于第一个终端。这个进程退出，分享就结束。
+`--` 后面的命令只用于第一个终端。这个进程退出时，如果没有其他终端还开着，分享才结束。
 
 ## 分享设置
 
@@ -89,11 +88,19 @@ ttybeam --read-only
 
 多个查看端共用同一个工作区。一次最多 8 个浏览器连接、24 个终端。
 
-## 接入 Wave 里已经开着的终端
+## 接入 tmux 或 Wave 里已经开着的终端
 
-上面的命令会新建由 TTYBeam 管理的终端。已有终端目前只适配 Wave Terminal 0.14.5。
+上面的命令会新建由 TTYBeam 管理的终端。已有面板可以从 tmux，或从 Wave Terminal 0.14.5 接进来。
 
-在 Wave 的终端面板里运行：
+在 tmux 里另开一个辅助面板，然后运行：
+
+```sh
+ttybeam attach
+```
+
+TTYBeam 会分享当前 tmux 窗口里的其他面板，并跳过运行桥接命令的面板。结束分享后，这些面板继续运行。
+
+在 Wave 的终端面板里运行同一条命令：
 
 ```sh
 ttybeam attach

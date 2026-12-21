@@ -81,23 +81,21 @@ Wave 桥接使用的是 Wave 内部 RPC，不是稳定的公开插件接口；�
 
 ## 安装
 
-Homebrew：
-
-```sh
-brew install tigerroarm/tap/ttybeam
-```
-
-发布里带有 Apple Silicon 和 Intel macOS 的预编译 bottle，正常安装不会在本机编译，
-也不需要完整的本地工具链。如果 Homebrew 仍然尝试从源码构建，先运行 `brew update`
-刷新 tap，再装一次。
-
 安装脚本：
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/tigerroarm/ttybeam/main/install.sh | sh
 ```
 
-脚本会下载最新的 GitHub Release，用 `SHA256SUMS` 校验压缩包，再安装到 `~/.local/bin`。安装脚本会跟随系统语言，也可以用 `TTYBEAM_LANG=en` 或 `TTYBEAM_LANG=zh` 指定。
+脚本会下载最新的 GitHub Release，用 `SHA256SUMS` 校验压缩包，再安装到 `~/.local/bin`。安装脚本会跟随系统语言，也可以用 `TTYBEAM_LANG=en` 或 `TTYBEAM_LANG=zh` 指定。要安装当前版本，用这条路径。
+
+Homebrew：
+
+```sh
+brew install tigerroarm/tap/ttybeam
+```
+
+tap 可能落后于最新的 GitHub Release。装完后看一下 `ttybeam --version`。Homebrew 若装到 0.3.2，连不上当前的公共中继；遇到这个版本，改用上面的安装脚本。tap 跟上之后，发布里会带 Apple Silicon 和 Intel macOS 的预编译 bottle。如果 Homebrew 仍然尝试从源码构建，先运行 `brew update` 刷新 tap，再装一次。
 
 从源码构建：
 

@@ -10,8 +10,8 @@ TTYBeam puts a live terminal workspace in a browser. A writable link can switch,
 and type. A read-only link can switch and watch, but cannot type. It does not stream the
 desktop, browser windows, notifications, or other apps.
 
-The main path starts Bash, Zsh, Fish, or another command on the host. The current adapter for
-already-running panes supports Wave Terminal 0.14.5.
+The main path starts Bash, Zsh, Fish, or another command on the host. Already-running panes
+can be attached from tmux or from Wave Terminal 0.14.5.
 
 ### Which shells can I use?
 
@@ -46,7 +46,18 @@ A browser viewer needs only a browser with WebSocket and WebCrypto support. The 
 A host can run in WSL. Native Windows is not supported as a host. Browsers on Windows can
 open a viewer.
 
-## Existing terminals: Wave
+## Existing terminals: tmux and Wave
+
+### Can it share panes already open in tmux?
+
+Yes. Inside tmux, open a helper pane and run:
+
+```sh
+ttybeam attach
+```
+
+TTYBeam shares the other panes in the current tmux window and leaves out the pane running the
+bridge. Ending the share stops the bridge and leaves those panes running.
 
 ### Can it share terminals already open in Wave?
 
@@ -232,7 +243,7 @@ install script.
 
 If `brew` installs an older version than the latest GitHub Release, use the install script.
 The tap updates after the release bottles, and a failed tap push leaves Homebrew on the
-previous formula.
+previous formula. A Homebrew build of 0.3.2 cannot reach the current public relay.
 
 ### The install script failed
 

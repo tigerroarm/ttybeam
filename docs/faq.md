@@ -8,7 +8,7 @@
 
 TTYBeam 把一个活着的终端工作区放进浏览器。可写链接可以切换、观看和输入；只读链接可以切换和观看，但不能输入。它不传桌面画面，也不会把浏览器、通知和其他窗口带过去。
 
-主要用法是在发起分享的电脑上启动 Bash、Zsh、Fish 或其他命令。已有终端目前只适配 Wave Terminal 0.14.5。
+主要用法是在发起分享的电脑上启动 Bash、Zsh、Fish 或其他命令。已经开着的面板可以从 tmux，或从 Wave Terminal 0.14.5 接进来。
 
 ### 能用哪些 shell？
 
@@ -36,7 +36,17 @@ TTYBeam 不管理 tmux 会话，也不保存普通模式里的终端。
 
 主机可以用 WSL 运行。原生 Windows 暂不支持作为主机。浏览器可以在 Windows 上使用。
 
-## 已有终端：Wave
+## 已有终端：tmux 和 Wave
+
+### 能分享 tmux 里已经开着的面板吗？
+
+能。在 tmux 里另开一个辅助面板，然后运行：
+
+```sh
+ttybeam attach
+```
+
+TTYBeam 会分享当前 tmux 窗口里的其他面板，并跳过运行桥接命令的面板。结束分享后，这些面板继续运行。
 
 ### 能分享 Wave 里已经打开的终端吗？
 
@@ -181,7 +191,7 @@ TTYBeam 回放原始终端字节，不保存 vim、htop、lazygit 等程序的�
 预编译 bottle；如果 Homebrew 开始从源码构建，或者卡在 Command Line Tools 检查，说明 tap
 还是旧的。运行 `brew update` 后重试，或者直接用安装脚本。
 
-如果 `brew` 装到的版本比最新 GitHub Release 旧，改用安装脚本。tap 要等 bottle 完成才会更新；tap 推送失败时，Homebrew 会停在上一份 formula。
+如果 `brew` 装到的版本比最新 GitHub Release 旧，改用安装脚本。tap 要等 bottle 完成才会更新；tap 推送失败时，Homebrew 会停在上一份 formula。Homebrew 装到的 0.3.2 连不上当前的公共中继。
 
 ### 安装脚本失败？
 

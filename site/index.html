@@ -261,9 +261,9 @@ ttybeam share -- fish</code></pre>
               </div>
               <h3>Attach panes from a supported terminal app.</h3>
               <p>
-                The current adapter works with Wave Terminal 0.14.5. Run it inside a Wave pane
-                to attach the other terminals in that workspace. The browser can switch, type,
-                and create real Wave panes.
+                Inside tmux, run it in a helper pane to share the other panes in the current
+                window. Wave Terminal 0.14.5 can attach the other terminals in that workspace.
+                The browser can switch, type, and create terminals.
               </p>
               <pre><code>ttybeam attach</code></pre>
               <div class="join-command">
@@ -529,23 +529,24 @@ ttybeam share -- fish</code></pre>
               <p class="eyebrow">Install</p>
               <h2 id="installTitle">One binary. Start from any shell.</h2>
               <p>
-                Homebrew for macOS and Linux. The curl installer verifies the release archive
-                against <code>SHA256SUMS</code>. Native Windows hosting is not supported; use WSL.
+                Use the curl installer for the latest GitHub Release. It verifies the archive
+                against <code>SHA256SUMS</code>. Homebrew can lag that release, and 0.3.2 cannot
+                reach the current public relay. Native Windows hosting is not supported; use WSL.
               </p>
             </div>
             <div class="command-list">
               <div class="command-row">
-                <span>Homebrew</span>
-                <code id="brewCommand">{{BREW_INSTALL}}</code>
-                <button class="copy-button" type="button" data-copy="#brewCommand" aria-label="Copy Homebrew command">
+                <span>curl</span>
+                <code id="curlCommand">{{CURL_INSTALL}}</code>
+                <button class="copy-button" type="button" data-copy="#curlCommand" aria-label="Copy curl command">
                   <svg class="icon icon-copy"><use href="#icon-copy" /></svg>
                   <svg class="icon icon-check"><use href="#icon-check" /></svg>
                 </button>
               </div>
               <div class="command-row">
-                <span>curl</span>
-                <code id="curlCommand">{{CURL_INSTALL}}</code>
-                <button class="copy-button" type="button" data-copy="#curlCommand" aria-label="Copy curl command">
+                <span>Homebrew</span>
+                <code id="brewCommand">{{BREW_INSTALL}}</code>
+                <button class="copy-button" type="button" data-copy="#brewCommand" aria-label="Copy Homebrew command">
                   <svg class="icon icon-copy"><use href="#icon-copy" /></svg>
                   <svg class="icon icon-check"><use href="#icon-check" /></svg>
                 </button>
@@ -614,10 +615,11 @@ ttybeam share -- fish</code></pre>
               <summary>Can it attach terminals that are already open?<span class="faq-plus"></span></summary>
               <div class="faq-answer">
                 <p>
-                  Some terminal apps expose a local API for their panes. The current adapter
-                  supports Wave Terminal 0.14.5: run <code>ttybeam attach</code> inside a Wave
-                  pane. Existing panes cannot be deleted from the browser; terminals created
-                  during the share can be closed remotely.
+                  Some terminal apps expose a local API for their panes. Inside tmux, run
+                  <code>ttybeam attach</code> in a helper pane to share the other panes in the
+                  current window. Wave Terminal 0.14.5 uses the same command inside a Wave pane.
+                  Existing panes cannot be deleted from the browser; terminals created during
+                  the share can be closed remotely.
                 </p>
               </div>
             </details>

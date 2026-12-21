@@ -306,17 +306,19 @@ it to viewers.
   PTY; the ring buffer for each session starts when that PTY is created. The attach adapter
   reads the current terminal snapshot when attaching an existing pane, up to 512 KiB by
   default, so the snapshot can contain content printed before the share began.
-- The host ends the whole workspace on local `Ctrl-]`, exit of the initial terminal, or TTL
-  expiry. `Ctrl-C` is forwarded normally to the current PTY.
+- The host ends the whole workspace on local `Ctrl-]`, TTL expiry, or when the last terminal
+  exits. Exiting the initial terminal ends the share only when no other terminal remains.
+  `Ctrl-C` is forwarded normally to the current PTY.
 - The global output sequence prevents a viewer connection from replaying an already accepted
   frame. Every connection must start with a `workspace` anchor bound to its current
   `viewer_id`, so a malicious relay cannot inject an older broadcast frame first. Browser
   reconnect retains its accepted high-water mark. The relay still cannot forge or replay an
   accepted sequence, or redirect a directed frame to another viewer.
-- TTYBeam creates its own PTYs and shells. The Wave adapter uses local RPC to attach existing
-  terminal panes in the current Wave workspace and can create real Wave terminals on browser
-  request. TTYBeam cannot attach to an existing terminal inside tmux, SSH, or another app
-  without a local terminal API.
+- TTYBeam creates its own PTYs and shells. The tmux adapter attaches the other panes in the
+  current tmux window. The Wave adapter uses local RPC to attach existing terminal panes in
+  the current Wave workspace and can create real Wave terminals on browser request. TTYBeam
+  cannot attach to an existing terminal inside SSH or another app without a local terminal
+  API.
 - The relay can still deny service, drop, delay, or reorder messages across WebSockets, and
   can forge control messages. The protocol fails closed on identity or AAD mismatch, but it
   cannot guarantee availability.
@@ -333,7 +335,7 @@ it to viewers.
   a watch-only capability.
 
 TTYBeam does not replace SSH, tmux, or remote desktop. Its main path starts a new terminal
-workspace. The Wave adapter can also attach existing terminal panes from the current Wave
-workspace to a browser and allows the browser to create real Wave terminals. It solves the
-case where you need to continue using the same terminal set on another device without sharing
-the whole desktop.
+workspace. The tmux adapter can attach the other panes in the current tmux window. The Wave
+adapter can also attach existing terminal panes from the current Wave workspace to a browser
+and allows the browser to create real Wave terminals. It solves the case where you need to
+continue using the same terminal set on another device without sharing the whole desktop.
