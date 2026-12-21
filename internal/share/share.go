@@ -214,45 +214,65 @@ loop:
 			reason = text("share expired", "有效期已到")
 			break loop
 		case waitCode := <-session.InitialEnded():
+			if keepShareAfterInitialExit(session, localOut) {
+				continue
+			}
 			exitCode = waitCode
 			reason = text("shell exited", "shell 已退出")
+			break loop
+		case <-session.WorkspaceIdle():
+			exitCode = 0
+			reason = text("all terminals exited", "所有终端都已退出")
 			break loop
 		case err := <-session.Errors():
 			reconnectCtx, cancel := context.WithCancel(ctx)
 			result := make(chan error, 1)
 			go func() { result <- session.reconnect(reconnectCtx, endpoints) }()
-			select {
-			case <-ctx.Done():
-				cancel()
-				<-result
-				exitCode = 130
-				reason = text("received a stop signal", "收到结束信号")
-				break loop
-			case <-stopRequested:
-				cancel()
-				<-result
-				exitCode = 130
-				reason = text("local stop shortcut", "本地结束快捷键已触发")
-				break loop
-			case <-timer.C:
-				cancel()
-				<-result
-				exitCode = 124
-				reason = text("share expired", "有效期已到")
-				break loop
-			case waitCode := <-session.InitialEnded():
-				cancel()
-				<-result
-				exitCode = waitCode
-				reason = text("shell exited", "shell 已退出")
-				break loop
-			case reconnectErr := <-result:
-				cancel()
-				if reconnectErr != nil {
-					runErr = err
-					exitCode = 1
-					reason = text("relay connection failed", "中继连接异常")
+		reconnectWait:
+			for {
+				select {
+				case <-ctx.Done():
+					cancel()
+					<-result
+					exitCode = 130
+					reason = text("received a stop signal", "收到结束信号")
 					break loop
+				case <-stopRequested:
+					cancel()
+					<-result
+					exitCode = 130
+					reason = text("local stop shortcut", "本地结束快捷键已触发")
+					break loop
+				case <-timer.C:
+					cancel()
+					<-result
+					exitCode = 124
+					reason = text("share expired", "有效期已到")
+					break loop
+				case waitCode := <-session.InitialEnded():
+					if keepShareAfterInitialExit(session, localOut) {
+						continue reconnectWait
+					}
+					cancel()
+					<-result
+					exitCode = waitCode
+					reason = text("shell exited", "shell 已退出")
+					break loop
+				case <-session.WorkspaceIdle():
+					cancel()
+					<-result
+					exitCode = 0
+					reason = text("all terminals exited", "所有终端都已退出")
+					break loop
+				case reconnectErr := <-result:
+					cancel()
+					if reconnectErr != nil {
+						runErr = err
+						exitCode = 1
+						reason = text("relay connection failed", "中继连接异常")
+						break loop
+					}
+					break reconnectWait
 				}
 			}
 		}
@@ -311,6 +331,20 @@ func writeJSONSession(w io.Writer, cfg Config, material protocol.Material, links
 		TTLSeconds:  int(cfg.TTL / time.Second),
 		Name:        cfg.Name,
 	})
+}
+
+func keepShareAfterInitialExit(session *hostSession, localOut io.Writer) bool {
+	session.noteInitialGone()
+	if !session.HasLiveSessions() {
+		return false
+	}
+	if localOut != nil {
+		_, _ = fmt.Fprintf(localOut, "\r\n%s\r\n", text(
+			"The first shell exited. Other terminals are still shared. Press Ctrl-] to end the share.",
+			"第一个 shell 已退出。其他终端仍在分享。按 Ctrl-] 结束分享。",
+		))
+	}
+	return true
 }
 
 func copyLocalInput(input io.Reader, terminal *pty.Session, host *hostSession, stop chan<- struct{}, reprint func()) {

@@ -55,6 +55,31 @@ func TestNormalizeTruncatesFractionalTTL(t *testing.T) {
 	}
 }
 
+func TestWorkspaceStaysOpenWhileAnotherTerminalLives(t *testing.T) {
+	t.Parallel()
+
+	host := &hostSession{
+		sessions:      map[string]*workspaceSession{"live": {id: "live"}},
+		workspaceIdle: make(chan struct{}, 1),
+	}
+	host.noteInitialGone()
+	select {
+	case <-host.WorkspaceIdle():
+		t.Fatal("share ended while another terminal was still open")
+	default:
+	}
+
+	host.streamMu.Lock()
+	delete(host.sessions, "live")
+	host.streamMu.Unlock()
+	host.noteWorkspaceIdle()
+	select {
+	case <-host.WorkspaceIdle():
+	default:
+		t.Fatal("share stayed open after the last terminal exited")
+	}
+}
+
 func TestNormalizeRejectsLongHostName(t *testing.T) {
 	t.Parallel()
 
