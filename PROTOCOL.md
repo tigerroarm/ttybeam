@@ -99,7 +99,7 @@ removes them on `peer leave`. Rules:
 - Reject missing rooms, bad authentication, duplicate hosts, and more than eight viewers.
 - One room carries one workspace. A workspace has at most 24 terminal sessions. The host
   enforces that limit; the relay does not parse session IDs or count sessions.
-- If the host disconnects, the room stays open for 60 seconds so the same host can resume with the same room and auth. Viewers stay connected during that window. If the host does not return, the room closes.
+- A normal host close ends the room immediately. If the host connection drops unexpectedly, the room stays open for 60 seconds so the same host can resume with the same room and auth. Viewers stay connected during that window. If the host does not return, the room closes.
 - The default TTL is 30 minutes; the maximum is two hours.
 - Each room uses one Cloudflare Durable Object instance.
 - After a successful hello, the relay's first server message must be `ready`. A viewer must

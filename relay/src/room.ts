@@ -293,7 +293,11 @@ export class Room extends DurableObject<Env> {
 
     this.markDeparted(ws, attachment);
     if (attachment.role === "host") {
-      await this.holdHostAway();
+      if (code === 1000 || code === 1001) {
+        await this.closeRoom("room_closed", "主机已断开", ws);
+      } else {
+        await this.holdHostAway();
+      }
     } else if (attachment.role === "viewer") {
       this.broadcastPeer(attachment.name, "leave", ws, attachment.viewerId);
     } else {

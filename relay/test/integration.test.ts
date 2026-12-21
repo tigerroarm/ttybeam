@@ -715,7 +715,7 @@ describe("TTYBeam relay", () => {
     const hostSession = await host(room, auth);
     const viewerSession = await viewer(room, auth);
 
-    hostSession.client.close();
+    hostSession.client.socket.terminate();
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(viewerSession.client.socket.readyState).toBe(WebSocket.OPEN);
 
