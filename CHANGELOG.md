@@ -7,6 +7,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Added
+
+- Attach the other panes in the current tmux window with `ttybeam attach`.
+
 ## [0.3.4] - 2026-12-21
 
 ### Fixed

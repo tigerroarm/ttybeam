@@ -52,7 +52,15 @@ The default lifetime is 30 minutes. Use `--ttl 45m` or `--ttl 2h`; the maximum i
 
 The commands above start terminals controlled by TTYBeam. Some terminal apps also expose their existing panes through a local API, so TTYBeam can attach those panes as well.
 
-The current adapter supports Wave Terminal 0.14.5. Run this inside a Wave terminal pane:
+The current adapters support tmux and Wave Terminal 0.14.5. Inside tmux, open a helper pane and run:
+
+```sh
+ttybeam attach
+```
+
+TTYBeam shares the other panes in the current tmux window and leaves out the pane running the bridge. Ending the share stops the bridge and leaves those panes running.
+
+Inside a Wave terminal pane:
 
 ```sh
 ttybeam attach
