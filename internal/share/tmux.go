@@ -364,6 +364,24 @@ func (b *tmuxBridge) attachPane(ctx context.Context, pane tmuxPane, created bool
 	return nil
 }
 
+func (b *tmuxBridge) syncPaneSize(pane tmuxPaneRecord) {
+	b.mu.Lock()
+	attached := b.attached[pane.id]
+	b.mu.Unlock()
+	if attached == nil || attached.session == nil {
+		return
+	}
+	if err := b.host.resizeSession(attached.session.id, pane.cols, pane.rows); err != nil {
+		return
+	}
+	b.mu.Lock()
+	if current := b.attached[pane.id]; current != nil {
+		current.pane.cols = pane.cols
+		current.pane.rows = pane.rows
+	}
+	b.mu.Unlock()
+}
+
 func (b *tmuxBridge) createRemoteSession(_, _ int) {
 	b.mu.Lock()
 	if len(b.attached)+b.creating >= maxWorkspaceSessions {
@@ -433,20 +451,29 @@ func (b *tmuxBridge) watchPanes(ctx context.Context) {
 			if err != nil {
 				continue
 			}
-			alive := make(map[string]bool, len(panes))
+			alive := make(map[string]tmuxPaneRecord, len(panes))
 			for _, pane := range panes {
-				alive[pane.id] = true
+				alive[pane.id] = pane
 			}
 			b.mu.Lock()
 			gone := make([]string, 0)
-			for paneID := range b.attached {
-				if !alive[paneID] {
+			changed := make([]tmuxPaneRecord, 0)
+			for paneID, attached := range b.attached {
+				pane, ok := alive[paneID]
+				if !ok {
 					gone = append(gone, paneID)
+					continue
+				}
+				if attached.pane.cols != pane.cols || attached.pane.rows != pane.rows {
+					changed = append(changed, pane)
 				}
 			}
 			b.mu.Unlock()
 			for _, paneID := range gone {
 				b.dropPane(paneID)
+			}
+			for _, pane := range changed {
+				b.syncPaneSize(pane)
 			}
 		}
 	}
@@ -594,9 +621,14 @@ func captureTmuxPane(ctx context.Context, paneID string, limit int64) ([]byte, e
 		return nil, localizedErrorf("could not read tmux pane %s: %w", "读取 tmux 面板 %s 失败: %w", paneID, err)
 	}
 	normalized := strings.ReplaceAll(strings.TrimRight(output, "\n"), "\n", "\r\n")
-	data := []byte(normalized)
-	if len(data) > 0 {
-		data = append(data, '\r', '\n')
+	data := []byte("\x1b[2J\x1b[H" + normalized)
+	cursor, err := tmuxOutput(ctx, "display-message", "-p", "-t", paneID, "#{cursor_x} #{cursor_y}")
+	if err != nil {
+		return nil, localizedErrorf("could not read tmux pane %s cursor: %w", "读取 tmux 面板 %s 光标失败: %w", paneID, err)
+	}
+	var col, row int
+	if _, scanErr := fmt.Sscanf(strings.TrimSpace(cursor), "%d %d", &col, &row); scanErr == nil {
+		data = append(data, []byte(fmt.Sprintf("\x1b[%d;%dH", row+1, col+1))...)
 	}
 	if limit > 0 && int64(len(data)) > limit {
 		data = data[int64(len(data))-limit:]
