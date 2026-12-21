@@ -137,9 +137,15 @@ func (h *hostSession) reconnect(ctx context.Context, endpoints []string) error {
 	var last error
 	for {
 		if _, err := h.connectAny(ctx, endpoints); err == nil {
-			h.startWriter()
-			go h.readLoop()
-			return nil
+			for {
+				select {
+				case <-h.errCh:
+				default:
+					h.startWriter()
+					go h.readLoop()
+					return nil
+				}
+			}
 		} else {
 			last = err
 		}
