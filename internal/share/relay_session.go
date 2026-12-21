@@ -83,6 +83,9 @@ type hostSession struct {
 
 	onViewers  func(int)
 	createSess func(cols, rows int)
+
+	localOut   io.Writer
+	localFocus string
 }
 
 func newHostSession(cfg Config, material protocol.Material, codec *wire.Codec) *hostSession {
@@ -498,7 +501,90 @@ func (h *hostSession) notifyViewers(viewers int32) {
 	}
 }
 
+func (h *hostSession) setLocalOutput(out io.Writer) {
+	h.streamMu.Lock()
+	h.localOut = out
+	if h.localFocus == "" {
+		h.localFocus = h.initialID
+	}
+	h.streamMu.Unlock()
+}
+
+func (h *hostSession) locallyFocused(sessionID string) bool {
+	h.streamMu.Lock()
+	defer h.streamMu.Unlock()
+	if h.localOut == nil {
+		return false
+	}
+	focus := h.localFocus
+	if focus == "" {
+		focus = h.initialID
+	}
+	return focus == sessionID
+}
+
+func (h *hostSession) writeLocalInput(data []byte) {
+	h.streamMu.Lock()
+	focus := h.localFocus
+	if focus == "" {
+		focus = h.initialID
+	}
+	session := h.sessions[focus]
+	h.streamMu.Unlock()
+	if session == nil || session.closed || session.backend == nil || len(data) == 0 {
+		return
+	}
+	h.inputMu.Lock()
+	_, _ = session.backend.Write(data)
+	h.inputMu.Unlock()
+}
+
+func (h *hostSession) cycleLocalFocus() {
+	h.streamMu.Lock()
+	if len(h.order) == 0 {
+		h.streamMu.Unlock()
+		return
+	}
+	current := h.localFocus
+	if current == "" {
+		current = h.initialID
+	}
+	next := h.order[0]
+	for index, sid := range h.order {
+		if sid == current {
+			next = h.order[(index+1)%len(h.order)]
+			break
+		}
+	}
+	h.streamMu.Unlock()
+	h.focusLocalSession(next)
+}
+
+func (h *hostSession) focusLocalSession(sessionID string) {
+	h.streamMu.Lock()
+	session := h.sessions[sessionID]
+	out := h.localOut
+	if session == nil || session.closed || out == nil {
+		h.streamMu.Unlock()
+		return
+	}
+	h.localFocus = sessionID
+	snapshot := session.ring.Snapshot()
+	title := session.title
+	// Reset modes left by the previous session, then replay this one while
+	// output publication is still excluded.
+	_, _ = out.Write([]byte("\x1bc"))
+	if len(snapshot) > 0 {
+		_, _ = out.Write(snapshot)
+	}
+	_, _ = fmt.Fprintf(out, "\r\n[%s]\r\n", title)
+	h.streamMu.Unlock()
+}
+
 func (h *hostSession) serveSession(session *workspaceSession, localOut io.Writer) {
+	if localOut != nil {
+		h.setLocalOutput(localOut)
+	}
 	if session.backend == nil {
 		return
 	}
@@ -507,11 +593,6 @@ func (h *hostSession) serveSession(session *workspaceSession, localOut io.Writer
 		n, err := session.backend.Read(buffer)
 		if n > 0 {
 			chunk := append([]byte(nil), buffer[:n]...)
-			if localOut != nil {
-				if _, writeErr := localOut.Write(chunk); writeErr != nil {
-					h.report(localizedErrorf("could not write to the local terminal: %w", "写入本地终端失败: %w", writeErr))
-				}
-			}
 			if publishErr := h.publishSession(session.id, chunk); publishErr != nil && !errors.Is(publishErr, errOutboundBackpressure) {
 				h.report(publishErr)
 			}
@@ -525,7 +606,11 @@ func (h *hostSession) serveSession(session *workspaceSession, localOut io.Writer
 	}
 
 	code := session.backend.Wait()
+	focused := h.locallyFocused(session.id)
 	h.finishSession(session, code)
+	if focused && !session.initial {
+		h.focusLocalSession(h.initialSessionID())
+	}
 	if session.initial {
 		select {
 		case h.initialEnd <- code:
@@ -543,10 +628,27 @@ func (h *hostSession) publishSession(sid string, chunk []byte) error {
 		return nil
 	}
 	session.ring.Write(chunk)
+	h.writeLocalLocked(sid, chunk)
 	if h.viewers.Load() <= 0 || h.closed.Load() {
 		return nil
 	}
 	return h.sendOutputJSONLocked(protocol.NewTerm(sid, chunk))
+}
+
+func (h *hostSession) writeLocalLocked(sessionID string, chunk []byte) {
+	if h.localOut == nil || len(chunk) == 0 {
+		return
+	}
+	focus := h.localFocus
+	if focus == "" {
+		focus = h.initialID
+	}
+	if focus != sessionID {
+		return
+	}
+	if _, err := h.localOut.Write(chunk); err != nil {
+		h.report(localizedErrorf("could not write to the local terminal: %w", "写入本地终端失败: %w", err))
+	}
 }
 
 func (h *hostSession) resizeSession(sid string, cols, rows int) error {
