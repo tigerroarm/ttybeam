@@ -1355,13 +1355,48 @@ async function boot(session: ViewerSession): Promise<void> {
     );
   }
 
+  function clampCreateDimension(
+    value: number | undefined,
+    minimum: number,
+    maximum: number,
+    fallback: number,
+  ): number {
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      return fallback;
+    }
+    const rounded = Math.floor(value);
+    if (rounded < minimum || rounded > maximum) {
+      return fallback;
+    }
+    return rounded;
+  }
+
+  function proposeReadableCreateSize(): { cols: number; rows: number } | undefined {
+    if (!activeView) {
+      return undefined;
+    }
+    const terminal = activeView.terminal;
+    const previous = terminal.options.fontSize;
+    const readable = compactViewport ? 11.5 : 13.5;
+    if (previous !== readable) {
+      terminal.options.fontSize = readable;
+    }
+    const proposed = activeView.fitAddon.proposeDimensions();
+    if (previous !== readable) {
+      terminal.options.fontSize = previous;
+      scheduleTerminalFit();
+    }
+    return proposed;
+  }
+
   function createRemoteSession(): void {
     if (!canUseRemoteInput()) {
       showToast(t("You cannot create a terminal right now.", "当前没有创建终端的权限。"), "error");
       return;
     }
-    const cols = activeView?.terminal.cols ?? 100;
-    const rows = activeView?.terminal.rows ?? 32;
+    const proposed = proposeReadableCreateSize();
+    const cols = clampCreateDimension(proposed?.cols ?? activeView?.terminal.cols, 20, 320, 100);
+    const rows = clampCreateDimension(proposed?.rows ?? activeView?.terminal.rows, 5, 160, 32);
     focusCreatedSession = true;
     void queueEncryptedPayloads([buildCreateSessionPayload(cols, rows)]).then((result) => {
       if (result !== "sent") {

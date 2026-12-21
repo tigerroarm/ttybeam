@@ -580,6 +580,13 @@ func (h *hostSession) resizeLocalSessions(cols, rows int) error {
 	}
 	var first error
 	for _, sid := range ids {
+		h.streamMu.Lock()
+		session := h.sessions[sid]
+		initial := session != nil && session.initial
+		h.streamMu.Unlock()
+		if !initial {
+			continue
+		}
 		if err := h.resizeSession(sid, cols, rows); err != nil && first == nil {
 			first = err
 		}
