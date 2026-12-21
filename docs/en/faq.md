@@ -228,6 +228,10 @@ source. Release builds include prebuilt macOS bottles; if Homebrew starts a sour
 stops at a Command Line Tools check, the tap is stale. Run `brew update` and retry, or use the
 install script.
 
+If `brew` installs an older version than the latest GitHub Release, use the install script.
+The tap updates after the release bottles, and a failed tap push leaves Homebrew on the
+previous formula.
+
 ### The install script failed
 
 Check access to GitHub and whether the latest release contains an archive for your platform
