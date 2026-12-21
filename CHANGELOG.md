@@ -15,6 +15,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Keep the share running when the first shell exits and another terminal is still open.
 - Create a browser terminal at the viewer size, and leave that size alone when the host window changes.
 - Keep phone shortcut keys and the input panel available in landscape, and keep the terminal above the on-screen keyboard.
 - Create a tmux pane from a narrow viewer at that viewer width, without resizing the other shared panes.
