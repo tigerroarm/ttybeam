@@ -24,6 +24,23 @@ func TestValidTmuxPaneID(t *testing.T) {
 	}
 }
 
+func TestTmuxCreateSplitUsesViewerWidth(t *testing.T) {
+	got := tmuxCreateSplitArgs("%9", 51, 80)
+	want := []string{"split-window", "-P", "-F", "#{pane_id}", "-t", "%9", "-h", "-l", "51"}
+	if len(got) != len(want) {
+		t.Fatalf("args = %v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("args = %v", got)
+		}
+	}
+	plain := tmuxCreateSplitArgs("%9", 120, 80)
+	if len(plain) != 6 {
+		t.Fatalf("wide viewer should keep the default split: %v", plain)
+	}
+}
+
 func TestShellQuote(t *testing.T) {
 	if got := shellQuote("/tmp/a'b"); got != `'/tmp/a'"'"'b'` {
 		t.Fatalf("quoted = %s", got)
