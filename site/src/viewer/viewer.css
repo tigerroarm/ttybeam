@@ -1309,8 +1309,9 @@ textarea {
   }
 
   .terminal-mount .xterm {
-    width: 100%;
-    max-width: 100%;
+    width: max-content;
+    min-width: 100%;
+    max-width: none;
     box-sizing: border-box;
   }
 
@@ -1332,8 +1333,26 @@ textarea {
 
   .terminal-footer {
     min-height: 30px;
+    gap: 8px;
     padding-inline: 8px;
     font-size: 12px;
+  }
+
+  .footer-lock,
+  .footer-reconnect {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .footer-lock {
+    flex: 1 1 auto;
+  }
+
+  .footer-reconnect {
+    flex: 0 1 auto;
+    max-width: 58%;
   }
 
   .footer-center {
@@ -1388,6 +1407,17 @@ textarea {
 @media (pointer: coarse), (max-height: 500px) and (orientation: landscape) {
   .mobile-input-ui {
     display: block;
+  }
+
+  .terminal-viewport,
+  .terminal-mount {
+    overflow-x: auto;
+  }
+
+  .terminal-mount .xterm {
+    width: max-content;
+    min-width: 100%;
+    max-width: none;
   }
 }
 
