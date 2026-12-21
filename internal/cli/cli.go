@@ -414,8 +414,9 @@ func usage(language string) string {
 
 默认启动 $SHELL，并打印一条可操作的工作区链接。拿到完整链接的人
 可以操作这个工作区；只想让对方查看，加 --read-only。
-分享过程中，Ctrl-C 会发给共享终端。按 Ctrl-^ 可以重新显示链接。
-要结束这次分享，按 Ctrl-]。普通分享里 Ctrl-C 不会结束分享。
+分享过程中，Ctrl-C 会发给当前本地看到的终端。按 Ctrl-^ 可以重新显示链接。
+按 Ctrl-\ 可以在主机上切换到浏览器新建的终端。要结束这次分享，按 Ctrl-]。
+普通分享里 Ctrl-C 不会结束分享。
 
 Bash、Zsh、Fish 和任意终端程序都能用:
   ttybeam --shell bash
@@ -469,8 +470,10 @@ Usage:
 By default, TTYBeam starts $SHELL and prints a writable workspace link.
 Anyone with the full link can control that workspace. Add --read-only to let
 someone watch without input.
-During a share, Ctrl-C goes to the shared terminal. Press Ctrl-^ to show the
-links again. Press Ctrl-] to end the share. Ctrl-C does not end a normal share.
+During a share, Ctrl-C goes to the terminal currently shown on the host.
+Press Ctrl-^ to show the links again. Press Ctrl-\ to switch the host view
+to a terminal created from the browser. Press Ctrl-] to end the share.
+Ctrl-C does not end a normal share.
 
 Any shell or terminal program works:
   ttybeam --shell bash

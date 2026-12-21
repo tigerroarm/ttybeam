@@ -7,6 +7,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Added
+
+- Let the host switch the local view to a terminal created from the browser with Ctrl-\.
+
 ### Fixed
 
 - Create a browser terminal at the viewer size, and leave that size alone when the host window changes.

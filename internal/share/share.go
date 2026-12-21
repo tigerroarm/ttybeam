@@ -182,7 +182,7 @@ func RunWithStreams(ctx context.Context, cfg Config, streams Streams) error {
 
 	stopRequested := make(chan struct{}, 1)
 	go session.serveSession(initialSession, localOut)
-	go copyLocalInput(streams.In, terminal, session, stopRequested, func() {
+	go copyLocalInput(streams.In, session, stopRequested, func() {
 		printShareLinks(humanOut, humanMu, links, cfg.Writable)
 	})
 
@@ -313,18 +313,21 @@ func writeJSONSession(w io.Writer, cfg Config, material protocol.Material, links
 	})
 }
 
-func copyLocalInput(input io.Reader, terminal *pty.Session, host *hostSession, stop chan<- struct{}, reprint func()) {
+func copyLocalInput(input io.Reader, host *hostSession, stop chan<- struct{}, reprint func()) {
 	buffer := make([]byte, 4096)
 	for {
 		n, err := input.Read(buffer)
 		if n > 0 {
 			remaining := buffer[:n]
 			for len(remaining) > 0 {
-				forward, shouldStop, shouldReprint := splitLocalInput(remaining)
+				forward, shouldStop, shouldReprint, shouldCycle := splitLocalInput(remaining)
 				if len(forward) > 0 {
-					host.inputMu.Lock()
-					_, _ = terminal.Write(forward)
-					host.inputMu.Unlock()
+					host.writeLocalInput(forward)
+				}
+				if shouldCycle {
+					host.cycleLocalFocus()
+					remaining = remaining[len(forward)+1:]
+					continue
 				}
 				if shouldReprint {
 					if reprint != nil {
@@ -349,17 +352,25 @@ func copyLocalInput(input io.Reader, terminal *pty.Session, host *hostSession, s
 	}
 }
 
-func splitLocalInput(data []byte) ([]byte, bool, bool) {
+func splitLocalInput(data []byte) ([]byte, bool, bool, bool) {
 	stopAt := bytes.IndexByte(data, 0x1d)
 	reprintAt := bytes.IndexByte(data, 0x1e)
-	switch {
-	case stopAt < 0 && reprintAt < 0:
-		return data, false, false
-	case reprintAt >= 0 && (stopAt < 0 || reprintAt < stopAt):
-		return data[:reprintAt], false, true
-	default:
-		return data[:stopAt], true, false
+	cycleAt := bytes.IndexByte(data, 0x1c)
+	next := -1
+	kind := ""
+	for _, candidate := range []struct {
+		at   int
+		kind string
+	}{{stopAt, "stop"}, {reprintAt, "reprint"}, {cycleAt, "cycle"}} {
+		if candidate.at >= 0 && (next < 0 || candidate.at < next) {
+			next = candidate.at
+			kind = candidate.kind
+		}
 	}
+	if next < 0 {
+		return data, false, false, false
+	}
+	return data[:next], kind == "stop", kind == "reprint", kind == "cycle"
 }
 
 func printShareLinks(out io.Writer, mu *sync.Mutex, links protocol.Links, writable bool) {
