@@ -288,6 +288,11 @@ try {
     await watch(rows,"TTYBEAM-PONG-901",mobileWritable);
     assert.equal(await mobileWritable.locator("#imeInput").inputValue(), "");
     report.mobile_draft_retained_on_disconnect = true;
+    await mobileWritable.locator("#imeClose").click();
+    await mobileWritable.setViewportSize({width:844,height:390});
+    await mobileWritable.locator("#mobileInputUi").waitFor({state:"visible"});
+    assert.equal(await mobileWritable.locator("#quickKeys").isVisible(), true);
+    report.mobile_landscape_keys = true;
     await new Promise((done,fail)=>{
       const timeout=setTimeout(()=>fail(Error("host did not stop after SIGTERM")),8000);
       host.once("exit",()=>{clearTimeout(timeout);done();});

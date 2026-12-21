@@ -375,7 +375,7 @@ async function boot(session: ViewerSession): Promise<void> {
     deriveSessionKeys(session.outSecret, session.inSecret, session.roomId),
   ]);
 
-  const compactViewport = window.matchMedia("(max-width: 760px)").matches;
+  let compactViewport = compactViewer();
   let activeFontSize = compactViewport ? 11.5 : 13.5;
   let imeSending = false;
 
@@ -440,15 +440,43 @@ async function boot(session: ViewerSession): Promise<void> {
   });
 
   let resizeFrame = 0;
-  window.addEventListener("resize", () => {
+  const refitViewer = () => {
     window.cancelAnimationFrame(resizeFrame);
     resizeFrame = window.requestAnimationFrame(() => {
+      syncCompactViewport();
       if (!state.hasWorkspace) {
         fitTerminalLocally();
       }
       scheduleTerminalFit();
     });
-  });
+  };
+  window.addEventListener("resize", refitViewer);
+  window.visualViewport?.addEventListener("resize", refitViewer);
+  window.visualViewport?.addEventListener("scroll", refitViewer);
+  syncViewerHeight();
+
+  function syncViewerHeight(): void {
+    const viewport = window.visualViewport;
+    const height = viewport?.height ?? window.innerHeight;
+    const offset = viewport?.offsetTop ?? 0;
+    if (height > 0) {
+      document.documentElement.style.setProperty("--viewer-height", `${Math.round(height)}px`);
+    }
+    document.documentElement.style.setProperty("--viewer-offset", `${Math.round(offset)}px`);
+  }
+
+  function syncCompactViewport(): void {
+    syncViewerHeight();
+    const next = compactViewer();
+    if (next === compactViewport) {
+      return;
+    }
+    compactViewport = next;
+    activeFontSize = next ? 11.5 : 13.5;
+    if (activeView) {
+      activeView.terminal.options.fontSize = activeFontSize;
+    }
+  }
 
   scheduleTerminalFit();
   connect();
@@ -731,7 +759,7 @@ async function boot(session: ViewerSession): Promise<void> {
       return;
     }
 
-    if (!window.matchMedia("(max-width: 760px)").matches) {
+    if (!compactViewer()) {
       if (activeFontSize !== 13.5) {
         activeFontSize = 13.5;
         view.terminal.options.fontSize = activeFontSize;
@@ -1377,7 +1405,7 @@ async function boot(session: ViewerSession): Promise<void> {
     }
     const terminal = activeView.terminal;
     const previous = terminal.options.fontSize;
-    const readable = compactViewport ? 11.5 : 13.5;
+    const readable = compactViewer() ? 11.5 : 13.5;
     if (previous !== readable) {
       terminal.options.fontSize = readable;
     }
@@ -1827,6 +1855,12 @@ async function boot(session: ViewerSession): Promise<void> {
     }, duration);
   }
 
+}
+
+function compactViewer(): boolean {
+  return window.matchMedia(
+    "(max-width: 760px), (pointer: coarse), (max-height: 500px) and (orientation: landscape)",
+  ).matches;
 }
 
 function viewerName(): string {
