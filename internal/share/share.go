@@ -182,7 +182,9 @@ func RunWithStreams(ctx context.Context, cfg Config, streams Streams) error {
 
 	stopRequested := make(chan struct{}, 1)
 	go session.serveSession(initialSession, localOut)
-	go copyLocalInput(streams.In, terminal, session, stopRequested)
+	go copyLocalInput(streams.In, terminal, session, stopRequested, func() {
+		printShareLinks(humanOut, humanMu, links, cfg.Writable)
+	})
 
 	resizeCh := make(chan os.Signal, 1)
 	signal.Notify(resizeCh, syscall.SIGWINCH)
@@ -280,16 +282,19 @@ func writeJSONSession(w io.Writer, cfg Config, material protocol.Material, links
 	})
 }
 
-func copyLocalInput(input io.Reader, terminal *pty.Session, host *hostSession, stop chan<- struct{}) {
+func copyLocalInput(input io.Reader, terminal *pty.Session, host *hostSession, stop chan<- struct{}, reprint func()) {
 	buffer := make([]byte, 4096)
 	for {
 		n, err := input.Read(buffer)
 		if n > 0 {
-			forward, shouldStop := splitLocalInput(buffer[:n])
+			forward, shouldStop, shouldReprint := splitLocalInput(buffer[:n])
 			if len(forward) > 0 {
 				host.inputMu.Lock()
 				_, _ = terminal.Write(forward)
 				host.inputMu.Unlock()
+			}
+			if shouldReprint && reprint != nil {
+				reprint()
 			}
 			if shouldStop {
 				select {
@@ -305,12 +310,34 @@ func copyLocalInput(input io.Reader, terminal *pty.Session, host *hostSession, s
 	}
 }
 
-func splitLocalInput(data []byte) ([]byte, bool) {
-	index := bytes.IndexByte(data, 0x1d)
-	if index < 0 {
-		return data, false
+func splitLocalInput(data []byte) ([]byte, bool, bool) {
+	stopAt := bytes.IndexByte(data, 0x1d)
+	reprintAt := bytes.IndexByte(data, 0x1e)
+	switch {
+	case stopAt < 0 && reprintAt < 0:
+		return data, false, false
+	case reprintAt >= 0 && (stopAt < 0 || reprintAt < stopAt):
+		return data[:reprintAt], false, true
+	default:
+		return data[:stopAt], true, false
 	}
-	return data[:index], true
+}
+
+func printShareLinks(out io.Writer, mu *sync.Mutex, links protocol.Links, writable bool) {
+	if out == nil {
+		return
+	}
+	if mu != nil {
+		mu.Lock()
+		defer mu.Unlock()
+	}
+	fmt.Fprint(out, "\r\n")
+	if writable && links.Writable != "" {
+		fmt.Fprintf(out, "  %s\r\n  %s\r\n", text("Workspace link · writable", "工作区链接 · 可操作"), links.Writable)
+	}
+	if links.ReadOnly != "" {
+		fmt.Fprintf(out, "  %s\r\n  %s\r\n", text("Read-only link", "只读链接"), links.ReadOnly)
+	}
 }
 
 func handleResizes(input *os.File, host *hostSession, signals <-chan os.Signal) {

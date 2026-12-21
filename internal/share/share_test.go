@@ -15,22 +15,28 @@ func TestSplitLocalInput(t *testing.T) {
 		input   []byte
 		forward []byte
 		stop    bool
+		reprint bool
 	}{
 		{name: "ordinary input", input: []byte("echo ok\r"), forward: []byte("echo ok\r")},
 		{name: "ctrl bracket stops", input: []byte{0x1d}, forward: []byte{}, stop: true},
 		{name: "bytes before stop are forwarded", input: []byte("echo ok\x1dignored"), forward: []byte("echo ok"), stop: true},
+		{name: "ctrl caret reprints links", input: []byte{0x1e}, forward: []byte{}, reprint: true},
+		{name: "bytes before reprint are forwarded", input: []byte("echo ok\x1e"), forward: []byte("echo ok"), reprint: true},
 	}
 
 	for _, test := range tests {
 		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			forward, stop := splitLocalInput(test.input)
+			forward, stop, reprint := splitLocalInput(test.input)
 			if !bytes.Equal(forward, test.forward) {
 				t.Fatalf("forward = %q, want %q", forward, test.forward)
 			}
 			if stop != test.stop {
 				t.Fatalf("stop = %v, want %v", stop, test.stop)
+			}
+			if reprint != test.reprint {
+				t.Fatalf("reprint = %v, want %v", reprint, test.reprint)
 			}
 		})
 	}
