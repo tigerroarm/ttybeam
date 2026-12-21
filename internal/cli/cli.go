@@ -113,6 +113,13 @@ func parseArgs(args []string, getenv func(string) string, hostName string) (pars
 			return result, nil
 		case "attach":
 			result.commandName = "attach"
+			for _, arg := range args[1:] {
+				if arg == "--shell" || strings.HasPrefix(arg, "--shell=") {
+					return result, fmt.Errorf("%s", tr(result.language,
+						"attach does not start a shell; it attaches terminals already running in Wave",
+						"attach 不会启动 shell；它接入 Wave 里已经打开的终端"))
+				}
+			}
 			return parseWaveShareArgs(result, args[1:], getenv, hostName)
 		case "wave":
 			return parseWaveArgs(args[1:], getenv, hostName)

@@ -97,9 +97,12 @@ func RunWave(ctx context.Context, cfg Config, opts WaveConfig, streams Streams) 
 			excluded[trimmed] = true
 		}
 	}
-	if currentBlockID != "" {
-		excluded[currentBlockID] = true
+	if currentBlockID == "" {
+		return localizedError(
+			"Could not identify the Wave pane running ttybeam attach. Sharing that pane would loop the viewer.",
+			"无法确认正在运行 ttybeam attach 的 Wave 面板；分享该面板会让查看页形成循环")
 	}
+	excluded[currentBlockID] = true
 
 	terminalBlocks := make([]wave.Block, 0, len(blocks))
 	for _, block := range blocks {
@@ -745,6 +748,11 @@ func RunWaveJoin(ctx context.Context, cfg WaveJoinConfig, streams Streams) error
 
 	tabID := strings.TrimSpace(os.Getenv("WAVETERM_TABID"))
 	blockID := strings.TrimSpace(os.Getenv("WAVETERM_BLOCKID"))
+	if blockID == "" {
+		if claims, claimsErr := wave.ParseClaims(token); claimsErr == nil {
+			blockID = strings.TrimSpace(claims.BlockID)
+		}
+	}
 	if tabID == "" && blockID != "" {
 		if info, infoErr := client.BlockInfo(ctx, blockID); infoErr == nil {
 			tabID = info.TabID

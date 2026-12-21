@@ -576,7 +576,9 @@ func (h *hostSession) finishSession(session *workspaceSession, code int) {
 	h.streamMu.Unlock()
 
 	if session.backend != nil {
+		h.inputMu.Lock()
 		_ = session.backend.Close()
+		h.inputMu.Unlock()
 	}
 }
 
@@ -779,6 +781,12 @@ func (h *hostSession) writeSessionInput(sid string, raw []byte) {
 
 	h.inputMu.Lock()
 	defer h.inputMu.Unlock()
+	h.streamMu.Lock()
+	closed := session.closed || h.sessions[sid] != session
+	h.streamMu.Unlock()
+	if closed {
+		return
+	}
 	_, _ = backend.Write(raw)
 }
 
@@ -910,8 +918,10 @@ func (h *hostSession) closeSessions() {
 		if session == nil || session.backend == nil {
 			continue
 		}
+		h.inputMu.Lock()
 		_ = session.backend.Terminate()
 		_ = session.backend.Close()
+		h.inputMu.Unlock()
 	}
 }
 

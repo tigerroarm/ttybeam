@@ -405,6 +405,18 @@ describe("snapshot assembly", () => {
     });
     expect(first).toMatchObject({ kind: "reset", seq: 0 });
 
+    const duplicate = assembler.accept({
+      t: "snapshot",
+      seq: 0,
+      last: false,
+      d: "aGVs",
+    });
+    expect(duplicate).toMatchObject({
+      kind: "ignored",
+      reason: "duplicate",
+      expectedSeq: 1,
+    });
+
     const gap = assembler.accept({
       t: "snapshot",
       seq: 2,
@@ -416,14 +428,6 @@ describe("snapshot assembly", () => {
       reason: "out_of_order",
       expectedSeq: 1,
     });
-
-    const restart = assembler.accept({
-      t: "snapshot",
-      seq: 0,
-      last: false,
-      d: "bmV3",
-    });
-    expect(restart).toMatchObject({ kind: "reset", seq: 0 });
 
     const second = assembler.accept({
       t: "snapshot",

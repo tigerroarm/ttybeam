@@ -168,6 +168,12 @@ func TestParseAttach(t *testing.T) {
 	}
 }
 
+func TestParseAttachRejectsShell(t *testing.T) {
+	if _, err := parseArgs([]string{"attach", "--shell", "zsh"}, func(string) string { return "" }, "host"); err == nil {
+		t.Fatal("expected attach --shell to fail")
+	}
+}
+
 func TestParseWaveShareRejectsCommand(t *testing.T) {
 	if _, err := parseArgs([]string{"wave", "share", "--", "zsh"}, func(string) string { return "" }, "host"); err == nil {
 		t.Fatal("expected a Wave share command to be rejected")

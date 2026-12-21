@@ -12,9 +12,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Keep a share alive when a viewer join or a slow relay fills the host outbound queue.
 - Flush `session/ended` before the host closes the relay socket.
 - Fall back to the documented custom-domain relay when the default `workers.dev` entry is unreachable.
-- Keep the reconnect output high-water mark on manual retry, restart snapshot replay on `seq=0`, and treat `room_closed` / `room_expired` as an ended workspace.
+- Keep the reconnect output high-water mark on manual retry, and treat `room_closed` / `room_expired` as an ended workspace.
 - Reject host names the relay cannot accept, and align fractional TTLs to whole seconds.
 - Resize every local PTY on host window changes, subscribe to Wave panes before taking snapshots, and keep Wave embed/language query parameters during paste recovery.
+- Refuse Wave attach when the bridge pane cannot be identified, and keep input writes from racing a closed terminal.
 
 ## [0.3.2] - 2026-12-11
 

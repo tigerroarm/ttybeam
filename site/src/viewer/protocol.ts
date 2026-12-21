@@ -177,9 +177,7 @@ export class SnapshotAssembler {
 
     const seq = candidate.seq as number;
 
-    if (this.active && seq === 0) {
-      this.reset();
-    } else if (this.active && seq < this.nextSeq) {
+    if (this.active && seq < this.nextSeq) {
       return this.ignored(seq, "duplicate");
     }
     if (this.active && seq > this.nextSeq) {
