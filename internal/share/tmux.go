@@ -295,11 +295,17 @@ func (b *tmuxBridge) attachPane(ctx context.Context, pane tmuxPane, created bool
 	}
 	b.mu.Unlock()
 
+	if !validTmuxPaneID(pane.id) {
+		return localizedError("tmux pane id is invalid", "tmux 面板 ID 无效")
+	}
 	fifo := filepath.Join(b.tempDir, strings.TrimPrefix(pane.id, "%")+".fifo")
+	if filepath.Dir(fifo) != filepath.Clean(b.tempDir) {
+		return localizedError("tmux fifo path escaped the share directory", "tmux 管道路径离开了分享目录")
+	}
 	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
 		return err
 	}
-	file, err := os.OpenFile(fifo, os.O_RDWR, 0)
+	file, err := os.OpenFile(fifo, os.O_RDWR, 0) // #nosec G304 -- fifo name comes from a validated pane id inside the share temp dir.
 	if err != nil {
 		return err
 	}
@@ -668,7 +674,7 @@ func sendTmuxKeys(ctx context.Context, paneID string, data []byte) error {
 }
 
 func tmuxOutput(ctx context.Context, args ...string) (string, error) {
-	command := exec.CommandContext(ctx, "tmux", args...)
+	command := exec.CommandContext(ctx, "tmux", args...) // #nosec G204 -- executable is the fixed tmux binary; callers pass pane ids and key bytes.
 	var stderr bytes.Buffer
 	command.Stderr = &stderr
 	output, err := command.Output()
