@@ -261,8 +261,8 @@ ttybeam share -- fish</code></pre>
               </div>
               <h3>Attach panes from a supported terminal app.</h3>
               <p>
-                Inside tmux, run it in a helper pane to share the other panes in the current
-                window. Wave Terminal 0.14.5 can attach the other terminals in that workspace.
+                A current source build can share the other panes in a tmux window from a helper
+                pane. The latest GitHub Release, 0.3.4, still attaches Wave Terminal 0.14.5 only.
                 The browser can switch, type, and create terminals.
               </p>
               <pre><code>ttybeam attach</code></pre>
@@ -531,7 +531,9 @@ ttybeam share -- fish</code></pre>
               <p>
                 Use the curl installer for the latest GitHub Release. It verifies the archive
                 against <code>SHA256SUMS</code>. Homebrew can lag that release, and 0.3.2 cannot
-                reach the current public relay. Native Windows hosting is not supported; use WSL.
+                reach the current public relay. After installing, run <code>ttybeam --version</code>.
+                If the shell still prints 0.3.2, put <code>~/.local/bin</code> first on
+                <code>PATH</code> or remove the older copy. Native Windows hosting is not supported; use WSL.
               </p>
             </div>
             <div class="command-list">
@@ -615,11 +617,11 @@ ttybeam share -- fish</code></pre>
               <summary>Can it attach terminals that are already open?<span class="faq-plus"></span></summary>
               <div class="faq-answer">
                 <p>
-                  Some terminal apps expose a local API for their panes. Inside tmux, run
-                  <code>ttybeam attach</code> in a helper pane to share the other panes in the
-                  current window. Wave Terminal 0.14.5 uses the same command inside a Wave pane.
-                  Existing panes cannot be deleted from the browser; terminals created during
-                  the share can be closed remotely.
+                  Some terminal apps expose a local API for their panes. A current source build
+                  can run <code>ttybeam attach</code> in a tmux helper pane and share the other
+                  panes in that window. The latest GitHub Release, 0.3.4, still attaches Wave
+                  Terminal 0.14.5 only. Existing panes cannot be deleted from the browser;
+                  terminals created during the share can be closed remotely.
                 </p>
               </div>
             </details>

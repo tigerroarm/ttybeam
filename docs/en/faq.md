@@ -50,7 +50,7 @@ open a viewer.
 
 ### Can it share panes already open in tmux?
 
-Yes. Inside tmux, open a helper pane and run:
+Yes, with a build from current `main`. The latest GitHub Release, 0.3.4, still attaches Wave only. Inside tmux, open a helper pane and run:
 
 ```sh
 ttybeam attach
@@ -244,6 +244,9 @@ install script.
 If `brew` installs an older version than the latest GitHub Release, use the install script.
 The tap updates after the release bottles, and a failed tap push leaves Homebrew on the
 previous formula. A Homebrew build of 0.3.2 cannot reach the current public relay.
+After the script installs to `~/.local/bin`, run `ttybeam --version`. If the shell still
+prints 0.3.2, an older copy is earlier on `PATH`. Put `~/.local/bin` first, or remove that
+older copy, then check the version again.
 
 ### The install script failed
 

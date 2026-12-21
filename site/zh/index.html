@@ -258,8 +258,8 @@ ttybeam share -- fish</code></pre>
               </div>
               <h3>接入支持本地接口的终端面板。</h3>
               <p>
-                在 tmux 的辅助面板里运行，可以分享当前窗口里的其他面板。
-                Wave Terminal 0.14.5 也能把当前工作区里的其他面板接进来。浏览器能切换、能输入，还能新建终端。
+                当前源码可以在 tmux 的辅助面板里分享这个窗口的其他面板。
+                最新的 GitHub Release 0.3.4 仍只能接入 Wave Terminal 0.14.5。浏览器能切换、能输入，还能新建终端。
               </p>
               <pre><code>ttybeam attach</code></pre>
               <div class="join-command">
@@ -519,7 +519,9 @@ ttybeam share -- fish</code></pre>
               <p>
                 要安装最新的 GitHub Release，用 curl 安装脚本。它会用
                 <code>SHA256SUMS</code> 校验压缩包。Homebrew 可能落后于这个版本，
-                0.3.2 连不上当前的公共中继。Windows 请用 WSL，原生 Windows 不能作为发起端。
+                0.3.2 连不上当前的公共中继。装完后运行 <code>ttybeam --version</code>。
+                如果 shell 仍打印 0.3.2，把 <code>~/.local/bin</code> 放到 <code>PATH</code>
+                前面，或删掉旧的那份。Windows 请用 WSL，原生 Windows 不能作为发起端。
               </p>
             </div>
             <div class="command-list">
@@ -602,9 +604,9 @@ ttybeam share -- fish</code></pre>
               <summary>已经开着的终端能接进来吗？<span class="faq-plus"></span></summary>
               <div class="faq-answer">
                 <p>
-                  有些终端软件会给已经打开的面板提供本地接口。在 tmux 的辅助面板里运行
-                  <code>ttybeam attach</code>，可以分享当前窗口里的其他面板。Wave Terminal 0.14.5
-                  也在 Wave 面板里运行同一条命令。浏览器删不掉原有面板；分享期间新建的终端可以从远端关掉。
+                  有些终端软件会给已经打开的面板提供本地接口。当前源码可以在 tmux 的辅助面板里运行
+                  <code>ttybeam attach</code>，分享这个窗口的其他面板。最新的 GitHub Release 0.3.4
+                  仍只能接入 Wave Terminal 0.14.5。浏览器删不掉原有面板；分享期间新建的终端可以从远端关掉。
                 </p>
               </div>
             </details>

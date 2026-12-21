@@ -52,7 +52,7 @@ The default lifetime is 30 minutes. Use `--ttl 45m` or `--ttl 2h`; the maximum i
 
 The commands above start terminals controlled by TTYBeam. Some terminal apps also expose their existing panes through a local API, so TTYBeam can attach those panes as well.
 
-The current adapters support tmux and Wave Terminal 0.14.5. Inside tmux, open a helper pane and run:
+The current source adapters support tmux and Wave Terminal 0.14.5. The latest GitHub Release, 0.3.4, still attaches Wave only; use a build from current `main` for tmux until the next release. Inside tmux, open a helper pane and run:
 
 ```sh
 ttybeam attach
@@ -95,7 +95,7 @@ Homebrew:
 brew install tigerroarm/tap/ttybeam
 ```
 
-The tap can lag the latest GitHub Release. Check `ttybeam --version` after installing. A Homebrew build of 0.3.2 cannot reach the current public relay; if that is the version you have, use the install script instead. Releases publish prebuilt Homebrew bottles for Apple Silicon and Intel macOS when the tap is current. If Homebrew still tries to build from source, run `brew update` to refresh the tap and try again.
+The tap can lag the latest GitHub Release. Check `ttybeam --version` after installing. A Homebrew build of 0.3.2 cannot reach the current public relay; if that is the version you have, use the install script instead. After the script finishes, run `ttybeam --version` again. If the shell still reports 0.3.2, another copy is earlier on `PATH`. Put `~/.local/bin` first, or remove the older copy, then check the version once more. Releases publish prebuilt Homebrew bottles for Apple Silicon and Intel macOS when the tap is current. If Homebrew still tries to build from source, run `brew update` to refresh the tap and try again.
 
 From source:
 

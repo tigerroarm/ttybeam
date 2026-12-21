@@ -26,7 +26,7 @@ macOS 和 Linux 也可以用 Homebrew：
 brew install tigerroarm/tap/ttybeam
 ```
 
-tap 可能落后于最新的 GitHub Release。装完后运行 `ttybeam --version`。Homebrew 若装到 0.3.2，连不上当前的公共中继，请改用安装脚本。如果 Homebrew 仍然尝试从源码构建，先运行 `brew update` 刷新 tap，再试一次。
+tap 可能落后于最新的 GitHub Release。装完后运行 `ttybeam --version`。Homebrew 若装到 0.3.2，连不上当前的公共中继，请改用安装脚本。脚本跑完后，再执行一次 `ttybeam --version`。如果仍是 0.3.2，说明 `PATH` 里更靠前的位置还有另一份旧程序。把 `~/.local/bin` 放到前面，或删掉旧的那份。如果 Homebrew 仍然尝试从源码构建，先运行 `brew update` 刷新 tap，再试一次。
 
 从源码构建：
 
@@ -90,7 +90,7 @@ ttybeam --read-only
 
 ## 接入 tmux 或 Wave 里已经开着的终端
 
-上面的命令会新建由 TTYBeam 管理的终端。已有面板可以从 tmux，或从 Wave Terminal 0.14.5 接进来。
+上面的命令会新建由 TTYBeam 管理的终端。当前源码可以从 tmux，或从 Wave Terminal 0.14.5 接入已有面板。最新的 GitHub Release 0.3.4 仍只能接入 Wave。
 
 在 tmux 里另开一个辅助面板，然后运行：
 

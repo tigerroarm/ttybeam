@@ -52,7 +52,7 @@ ttybeam share --read-only
 
 上面的命令会新建由 TTYBeam 管理的终端。有些终端软件还把已经打开的面板暴露成本地接口，TTYBeam 可以把这些面板也接进来。
 
-目前适配 tmux 和 Wave Terminal 0.14.5。在 tmux 里另开一个辅助面板，然后运行：
+当前源码适配 tmux 和 Wave Terminal 0.14.5。最新的 GitHub Release 0.3.4 仍只能接入 Wave；在下一个版本发布前，tmux 请用当前 `main` 的构建。在 tmux 里另开一个辅助面板，然后运行：
 
 ```sh
 ttybeam attach
@@ -95,7 +95,7 @@ Homebrew：
 brew install tigerroarm/tap/ttybeam
 ```
 
-tap 可能落后于最新的 GitHub Release。装完后看一下 `ttybeam --version`。Homebrew 若装到 0.3.2，连不上当前的公共中继；遇到这个版本，改用上面的安装脚本。tap 跟上之后，发布里会带 Apple Silicon 和 Intel macOS 的预编译 bottle。如果 Homebrew 仍然尝试从源码构建，先运行 `brew update` 刷新 tap，再装一次。
+tap 可能落后于最新的 GitHub Release。装完后看一下 `ttybeam --version`。Homebrew 若装到 0.3.2，连不上当前的公共中继；遇到这个版本，改用上面的安装脚本。脚本跑完后，再执行一次 `ttybeam --version`。如果 shell 仍报告 0.3.2，说明 `PATH` 里更靠前的位置还有另一份旧程序。把 `~/.local/bin` 放到前面，或删掉旧的那份，然后再查一次版本。tap 跟上之后，发布里会带 Apple Silicon 和 Intel macOS 的预编译 bottle。如果 Homebrew 仍然尝试从源码构建，先运行 `brew update` 刷新 tap，再装一次。
 
 从源码构建：
 

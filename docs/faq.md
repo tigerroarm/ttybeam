@@ -40,7 +40,7 @@ TTYBeam 不管理 tmux 会话，也不保存普通模式里的终端。
 
 ### 能分享 tmux 里已经开着的面板吗？
 
-能。在 tmux 里另开一个辅助面板，然后运行：
+能，但需要当前 `main` 的构建。最新的 GitHub Release 0.3.4 仍只能接入 Wave。在 tmux 里另开一个辅助面板，然后运行：
 
 ```sh
 ttybeam attach
@@ -191,7 +191,7 @@ TTYBeam 回放原始终端字节，不保存 vim、htop、lazygit 等程序的�
 预编译 bottle；如果 Homebrew 开始从源码构建，或者卡在 Command Line Tools 检查，说明 tap
 还是旧的。运行 `brew update` 后重试，或者直接用安装脚本。
 
-如果 `brew` 装到的版本比最新 GitHub Release 旧，改用安装脚本。tap 要等 bottle 完成才会更新；tap 推送失败时，Homebrew 会停在上一份 formula。Homebrew 装到的 0.3.2 连不上当前的公共中继。
+如果 `brew` 装到的版本比最新 GitHub Release 旧，改用安装脚本。tap 要等 bottle 完成才会更新；tap 推送失败时，Homebrew 会停在上一份 formula。Homebrew 装到的 0.3.2 连不上当前的公共中继。脚本装到 `~/.local/bin` 之后，再运行 `ttybeam --version`。如果 shell 仍打印 0.3.2，说明 `PATH` 里更靠前的位置还有旧程序。把 `~/.local/bin` 放到前面，或删掉旧的那份，然后再查一次版本。
 
 ### 安装脚本失败？
 

@@ -118,6 +118,18 @@ case ":${PATH}:" in
 esac
 say ""
 "${INSTALL_DIR}/${BIN}" --version
+resolved="$(command -v "$BIN" 2>/dev/null || true)"
+if [ -n "$resolved" ] && [ "$resolved" != "${INSTALL_DIR}/${BIN}" ]; then
+  say ""
+  say "$(msg "This shell still runs ${resolved}, not the copy just installed." \
+    "当前 shell 运行的仍是 ${resolved}，不是刚装上的这一份。")"
+  if "$resolved" --version >/dev/null 2>&1; then
+    say "$(msg "That command reports: $("$resolved" --version)" \
+      "那条命令报告的版本是：$("$resolved" --version)")"
+  fi
+  say "$(msg "Put ${INSTALL_DIR} ahead of that directory on PATH, or remove the older copy, then run: ttybeam --version" \
+    "把 ${INSTALL_DIR} 放到 PATH 里那个目录前面，或删掉旧的那份，然后运行：ttybeam --version")"
+fi
 say ""
 say "$(msg "Start a writable share: ttybeam share" "开始分享（默认可操作）：  ttybeam share")"
 say "$(msg "Watch-only share:       ttybeam share --read-only" "只让对方查看：            ttybeam share --read-only")"

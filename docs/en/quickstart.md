@@ -26,7 +26,7 @@ Homebrew on macOS and Linux:
 brew install tigerroarm/tap/ttybeam
 ```
 
-The tap can lag the latest GitHub Release. After installing, run `ttybeam --version`. Homebrew 0.3.2 cannot reach the current public relay; use the install script if that is the version you have. If Homebrew falls back to a source build, run `brew update` to refresh the tap before trying again.
+The tap can lag the latest GitHub Release. After installing, run `ttybeam --version`. Homebrew 0.3.2 cannot reach the current public relay; use the install script if that is the version you have. After the script finishes, run `ttybeam --version` again. If it still prints 0.3.2, another copy is earlier on `PATH`. Put `~/.local/bin` first, or remove the older copy. If Homebrew falls back to a source build, run `brew update` to refresh the tap before trying again.
 
 Build from source:
 
@@ -88,7 +88,7 @@ Every viewer shares the same workspace. Up to 8 browser connections and 24 termi
 
 ## Existing terminals in tmux or Wave
 
-The commands above create terminals owned by TTYBeam. Existing panes can be attached from tmux or from Wave Terminal 0.14.5.
+The commands above create terminals owned by TTYBeam. Current source can attach existing panes from tmux or from Wave Terminal 0.14.5. The latest GitHub Release, 0.3.4, still attaches Wave only.
 
 Inside tmux, open a helper pane and run:
 
