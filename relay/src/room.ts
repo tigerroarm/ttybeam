@@ -11,6 +11,7 @@ import {
   isRoomId,
   isViewerId,
   MAX_FRAME_BYTES,
+  MAX_TTL_SECONDS,
   MAX_VIEWERS,
   MIN_ENCRYPTED_TRAILER_BYTES,
   OUTPUT_HEADER_BYTES,
@@ -32,6 +33,7 @@ interface StoredRoom {
   auth: string;
   resumeAuth?: string;
   ttlSeconds: number;
+  createdAt?: number;
   expiresAt: number;
   hostGraceUntil?: number;
 }
@@ -150,6 +152,9 @@ export class Room extends DurableObject<Env> {
       return;
     }
     if (typeof message === "string") {
+      if (attachment.role === "host" && (await this.handleHostControl(ws, message))) {
+        return;
+      }
       await this.reject(
         ws,
         attachment,
@@ -474,6 +479,7 @@ export class Room extends DurableObject<Env> {
         auth: hello.auth,
         ...(hello.resume === undefined ? {} : { resumeAuth: hello.resume }),
         ttlSeconds: hello.ttlSeconds,
+        createdAt: Date.now(),
         expiresAt: Date.now() + hello.ttlSeconds * 1_000,
       };
       await this.ctx.storage.put(ROOM_STORAGE_KEY, createdRoom);
@@ -852,6 +858,59 @@ export class Room extends DurableObject<Env> {
 
   private async loadRoom(): Promise<StoredRoom | null> {
     return (await this.ctx.storage.get<StoredRoom>(ROOM_STORAGE_KEY)) ?? null;
+  }
+
+  private roomCreatedAt(room: StoredRoom): number {
+    if (typeof room.createdAt === "number" && room.createdAt > 0) {
+      return room.createdAt;
+    }
+    return room.expiresAt - room.ttlSeconds * 1_000;
+  }
+
+  private async handleHostControl(ws: WebSocket, raw: string): Promise<boolean> {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return false;
+    }
+    if (!parsed || typeof parsed !== "object") {
+      return false;
+    }
+    const message = parsed as { v?: unknown; t?: unknown; ttl?: unknown };
+    if (message.v !== 1 || message.t !== "extend") {
+      return false;
+    }
+    const requested = message.ttl;
+    if (typeof requested !== "number" || !Number.isInteger(requested) || requested < 1) {
+      ws.send(JSON.stringify(errorMessage("invalid_ttl", "ttl 必须是正整数，最大 7200 秒")));
+      return true;
+    }
+
+    const room = await this.loadRoom();
+    if (room === null || room.expiresAt <= Date.now()) {
+      await this.closeRoom("room_expired", "房间已过期");
+      return true;
+    }
+
+    const maxExpires = this.roomCreatedAt(room) + MAX_TTL_SECONDS * 1_000;
+    const requestedExpires = Date.now() + Math.min(requested, MAX_TTL_SECONDS) * 1_000;
+    const nextExpires = Math.min(Math.max(room.expiresAt, requestedExpires), maxExpires);
+    room.createdAt = this.roomCreatedAt(room);
+    room.expiresAt = nextExpires;
+    room.ttlSeconds = Math.max(1, Math.ceil((nextExpires - room.createdAt) / 1_000));
+    await this.ctx.storage.put(ROOM_STORAGE_KEY, room);
+
+    for (const socket of this.ctx.getWebSockets()) {
+      const joined = this.readAttachment(socket);
+      if (joined !== null && (joined.role === "host" || joined.role === "viewer")) {
+        this.writeAttachment(socket, { ...joined, expiresAt: nextExpires });
+      }
+    }
+    await this.scheduleAlarm();
+    const remaining = Math.max(1, Math.ceil((nextExpires - Date.now()) / 1_000));
+    ws.send(JSON.stringify({ v: 1, t: "extended", ttl: remaining }));
+    return true;
   }
 
   private hostGraceMs(): number {

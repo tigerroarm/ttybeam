@@ -219,8 +219,9 @@ func RunTmux(ctx context.Context, cfg Config, opts WaveConfig, streams Streams) 
 		}
 	}
 
-	timer := time.NewTimer(time.Until(host.started.Add(cfg.TTL)))
+	timer := time.NewTimer(time.Until(host.deadline()))
 	defer timer.Stop()
+	defer watchExtendShortcut(runCtx, streams.In, host.RequestExtend)()
 	exitCode := 0
 	var reason string
 	var runErr error
@@ -236,30 +237,38 @@ loop:
 			exitCode = 124
 			reason = text("share expired", "有效期已到")
 			break loop
+		case <-host.Extended():
+			resetShareTimer(timer, host)
 		case err := <-host.Errors():
 			reconnectCtx, reconnectCancel := context.WithCancel(runCtx)
 			result := make(chan error, 1)
 			go func() { result <- host.reconnect(reconnectCtx, endpoints) }()
-			select {
-			case <-runCtx.Done():
-				reconnectCancel()
-				<-result
-				exitCode = 130
-				reason = text("received a stop signal", "收到结束信号")
-				break loop
-			case <-timer.C:
-				reconnectCancel()
-				<-result
-				exitCode = 124
-				reason = text("share expired", "有效期已到")
-				break loop
-			case reconnectErr := <-result:
-				reconnectCancel()
-				if reconnectErr != nil {
-					runErr = err
-					exitCode = 1
-					reason = text("relay connection failed", "中继连接异常")
+		tmuxReconnect:
+			for {
+				select {
+				case <-runCtx.Done():
+					reconnectCancel()
+					<-result
+					exitCode = 130
+					reason = text("received a stop signal", "收到结束信号")
 					break loop
+				case <-timer.C:
+					reconnectCancel()
+					<-result
+					exitCode = 124
+					reason = text("share expired", "有效期已到")
+					break loop
+				case <-host.Extended():
+					resetShareTimer(timer, host)
+				case reconnectErr := <-result:
+					reconnectCancel()
+					if reconnectErr != nil {
+						runErr = err
+						exitCode = 1
+						reason = text("relay connection failed", "中继连接异常")
+						break loop
+					}
+					break tmuxReconnect
 				}
 			}
 		}

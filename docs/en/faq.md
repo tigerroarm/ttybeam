@@ -165,8 +165,9 @@ source user's permissions.
 
 ### What is the default lifetime?
 
-Thirty minutes, with a maximum of two hours. Use `--ttl 45m` or `--ttl 2h`. A running share
-cannot be extended; start a new one.
+Thirty minutes, with a maximum of two hours. Use `--ttl 45m` or `--ttl 2h`. While a share is
+running, the host can press Ctrl-_ to add 30 minutes, without going past two hours from the
+start.
 
 ### How many terminals and viewers are allowed?
 
