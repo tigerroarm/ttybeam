@@ -685,8 +685,8 @@ func (h *hostSession) closeRemoteSession(sid string) {
 	if !session.closable {
 		h.streamMu.Unlock()
 		h.sendSessionError(text(
-			"This terminal belongs to an existing Wave pane and cannot be closed remotely.",
-			"这个终端来自 Wave 现有面板，不能从远程单独关闭。"))
+			"This terminal belongs to an existing pane and cannot be closed remotely.",
+			"这个终端来自已有面板，不能从远程单独关闭。"))
 		return
 	}
 	h.streamMu.Unlock()
