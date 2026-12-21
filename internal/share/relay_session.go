@@ -426,10 +426,6 @@ func (h *hostSession) resizeSession(sid string, cols, rows int) error {
 	return h.sendOutputJSONLocked(h.metaLocked(session))
 }
 
-func (h *hostSession) resizeInitial(cols, rows int) error {
-	return h.resizeLocalSessions(cols, rows)
-}
-
 func (h *hostSession) resizeLocalSessions(cols, rows int) error {
 	h.streamMu.Lock()
 	ids := append([]string(nil), h.order...)
