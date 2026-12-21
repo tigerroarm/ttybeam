@@ -17,6 +17,7 @@ func TestEnqueueMessageBackpressure(t *testing.T) {
 	t.Parallel()
 
 	session := newHostSession(Config{}, protocol.Material{}, nil)
+	session.enqueueWait = 20 * time.Millisecond
 	for index := 0; index < outboundQueueCapacity; index++ {
 		if err := session.enqueueMessage(websocket.BinaryMessage, []byte{1}); err != nil {
 			t.Fatalf("enqueue %d: %v", index, err)
@@ -68,6 +69,24 @@ func TestAddInitialSession(t *testing.T) {
 	}
 	if got := host.initialSessionID(); got != session.id {
 		t.Fatalf("initial session = %q, want %q", got, session.id)
+	}
+}
+
+func TestAbortConnectKeepsWorkspaceSessions(t *testing.T) {
+	t.Parallel()
+
+	session, err := newWorkspaceSession("shell", nil, 120, 32, true)
+	if err != nil {
+		t.Fatalf("newWorkspaceSession: %v", err)
+	}
+	host := newHostSession(Config{}, protocol.Material{}, nil)
+	if err := host.addInitialSession(session); err != nil {
+		t.Fatalf("addInitialSession: %v", err)
+	}
+	host.abortConnect()
+	host.resetAfterFailedConnect()
+	if host.initialSessionID() != session.id {
+		t.Fatal("failed relay handshake cleared the workspace session")
 	}
 }
 

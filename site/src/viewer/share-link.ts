@@ -20,6 +20,12 @@ export function parsePastedShareLink(value: string, viewerOrigin: string): Paste
   }
   const parsed = parseViewerSession(url.pathname, url.search, url.hash);
   if (!parsed.ok) return { ok: false, error: "invalid" };
-  // Only retain routing metadata; do not copy arbitrary query parameters.
-  return { ok: true, pathname: "/t/" + parsed.session.roomId, search: "", session: parsed.session };
+  const retained = new URLSearchParams();
+  const embed = url.searchParams.get("embed");
+  const lang = url.searchParams.get("lang");
+  if (embed === "wave") retained.set("embed", "wave");
+  if (lang) retained.set("lang", lang);
+  const search = retained.toString();
+  // Keep Wave embed and language; drop arbitrary query parameters and the fragment.
+  return { ok: true, pathname: "/t/" + parsed.session.roomId, search: search ? `?${search}` : "", session: parsed.session };
 }

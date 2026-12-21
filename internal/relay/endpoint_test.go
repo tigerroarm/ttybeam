@@ -40,3 +40,29 @@ func TestEndpointDefaultIsWSS(t *testing.T) {
 		t.Fatalf("default endpoint = %q", got)
 	}
 }
+
+func TestCandidateEndpointsFallsBackFromDefaultRelay(t *testing.T) {
+	got, err := CandidateEndpoints("", "room")
+	if err != nil {
+		t.Fatalf("CandidateEndpoints: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("candidates = %v", got)
+	}
+	if !strings.HasPrefix(got[0], "wss://ttybeam-relay.difanmu.workers.dev/ws?") {
+		t.Fatalf("primary = %q", got[0])
+	}
+	if !strings.HasPrefix(got[1], "wss://relay.difan.dpdns.org/ws?") {
+		t.Fatalf("fallback = %q", got[1])
+	}
+}
+
+func TestCandidateEndpointsKeepsExplicitRelay(t *testing.T) {
+	got, err := CandidateEndpoints("wss://relay.example/ws", "room")
+	if err != nil {
+		t.Fatalf("CandidateEndpoints: %v", err)
+	}
+	if len(got) != 1 || !strings.HasPrefix(got[0], "wss://relay.example/ws?") {
+		t.Fatalf("explicit candidates = %v", got)
+	}
+}

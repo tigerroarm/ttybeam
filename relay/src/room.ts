@@ -75,6 +75,21 @@ export class Room extends DurableObject<Env> {
       );
     }
 
+    for (const key of url.searchParams.keys()) {
+      if (key !== "room") {
+        return new Response(
+          JSON.stringify(errorMessage("invalid_query", "仅允许 room 查询参数，密钥不得出现在 URL 中")),
+          {
+            status: 400,
+            headers: {
+              "Cache-Control": "no-store",
+              "Content-Type": "application/json; charset=utf-8",
+            },
+          },
+        );
+      }
+    }
+
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
@@ -343,10 +358,15 @@ export class Room extends DurableObject<Env> {
 
     const room = await this.loadRoom();
     if (hello.role === "host") {
+      if (room !== null && room.expiresAt <= Date.now()) {
+        await this.closeRoom("room_expired", "房间已过期", ws);
+      }
+
       const activeHost = this.findHost();
+      const currentRoom = await this.loadRoom();
       if (
         activeHost !== null ||
-        (room !== null && room.expiresAt > Date.now())
+        (currentRoom !== null && currentRoom.expiresAt > Date.now())
       ) {
         await this.reject(
           ws,
@@ -358,7 +378,7 @@ export class Room extends DurableObject<Env> {
         return;
       }
 
-      if (room === null || room.expiresAt <= Date.now()) {
+      if (currentRoom === null || currentRoom.expiresAt <= Date.now()) {
         this.closeOtherJoinedSockets(ws);
       }
 

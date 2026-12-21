@@ -57,6 +57,10 @@ func Run(args []string, stdout, stderr io.Writer) int {
 
 	switch parsed.action {
 	case actionHelp:
+		if parsed.mode == modeWaveJoin {
+			fmt.Fprint(stdout, waveJoinUsage(parsed.language))
+			return 0
+		}
 		fmt.Fprint(stdout, usage(parsed.language))
 		return 0
 	case actionVersion:
@@ -109,6 +113,13 @@ func parseArgs(args []string, getenv func(string) string, hostName string) (pars
 			return result, nil
 		case "attach":
 			result.commandName = "attach"
+			for _, arg := range args[1:] {
+				if arg == "--shell" || strings.HasPrefix(arg, "--shell=") {
+					return result, fmt.Errorf("%s", tr(result.language,
+						"attach does not start a shell; it attaches terminals already running in Wave",
+						"attach 不会启动 shell；它接入 Wave 里已经打开的终端"))
+				}
+			}
 			return parseWaveShareArgs(result, args[1:], getenv, hostName)
 		case "wave":
 			return parseWaveArgs(args[1:], getenv, hostName)
@@ -399,6 +410,7 @@ func usage(language string) string {
   ttybeam share [flags] [--] [命令 [参数...]]
   ttybeam host  [flags] [--] [命令 [参数...]]   # share 的别名
   ttybeam attach [参数]             # 接入支持的终端软件里已打开的面板
+  ttybeam wave join <链接> [--split right|down|tab]
 
 默认启动 $SHELL，并打印一条可操作的工作区链接。拿到完整链接的人
 可以操作这个工作区；只想让对方查看，加 --read-only。
@@ -439,6 +451,7 @@ attach 选项:
   ttybeam --shell zsh
   ttybeam share -- bash -l
   ttybeam attach
+  ttybeam wave join 'https://ttybeam.pages.dev/t/<room>#k=...' --split right
 `, protocol.DefaultViewerBase)
 	}
 	return fmt.Sprintf(`TTYBeam
@@ -449,6 +462,7 @@ Usage:
   ttybeam share [flags] [--] [command [args...]]
   ttybeam host  [flags] [--] [command [args...]]   # alias for share
   ttybeam attach [flags]            # attach terminals already running in a supported host
+  ttybeam wave join <link> [--split right|down|tab]
 
 By default, TTYBeam starts $SHELL and prints a writable workspace link.
 Anyone with the full link can control that workspace. Add --read-only to let
@@ -491,7 +505,21 @@ Examples:
   ttybeam --shell zsh
   ttybeam share -- bash -l
   ttybeam attach
+  ttybeam wave join 'https://ttybeam.pages.dev/t/<room>#k=...' --split right
 `, protocol.DefaultViewerBase)
+}
+
+func waveJoinUsage(language string) string {
+	if normalizeLanguage(language) == "zh" {
+		return `用法: ttybeam wave join <完整 TTYBeam 链接> [--split right|down|tab]
+
+在当前 Wave 窗口打开查看页面板。--split 可用 right、down 或 tab。
+`
+	}
+	return `Usage: ttybeam wave join <full TTYBeam link> [--split right|down|tab]
+
+Open the viewer in the current Wave window. --split accepts right, down, or tab.
+`
 }
 
 func languageFromEnv(getenv func(string) string) string {

@@ -168,6 +168,12 @@ func TestParseAttach(t *testing.T) {
 	}
 }
 
+func TestParseAttachRejectsShell(t *testing.T) {
+	if _, err := parseArgs([]string{"attach", "--shell", "zsh"}, func(string) string { return "" }, "host"); err == nil {
+		t.Fatal("expected attach --shell to fail")
+	}
+}
+
 func TestParseWaveShareRejectsCommand(t *testing.T) {
 	if _, err := parseArgs([]string{"wave", "share", "--", "zsh"}, func(string) string { return "" }, "host"); err == nil {
 		t.Fatal("expected a Wave share command to be rejected")
@@ -199,6 +205,7 @@ func TestLanguageDefaultsToEnglish(t *testing.T) {
 	}
 	if help := usage(parsed.language); !strings.Contains(help, "Usage:") ||
 		!strings.Contains(help, "ttybeam attach") ||
+		!strings.Contains(help, "ttybeam wave join") ||
 		!strings.Contains(help, "--shell") {
 		t.Fatalf("English help is missing headings:\n%s", help)
 	}
@@ -215,6 +222,7 @@ func TestLanguageFollowsChineseLocale(t *testing.T) {
 	}
 	if help := usage(parsed.language); !strings.Contains(help, "用法:") ||
 		!strings.Contains(help, "ttybeam attach") ||
+		!strings.Contains(help, "ttybeam wave join") ||
 		!strings.Contains(help, "--shell") ||
 		strings.Contains(help, "Your terminal workspace") {
 		t.Fatalf("Chinese help is missing headings:\n%s", help)

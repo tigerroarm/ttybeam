@@ -98,7 +98,9 @@ jobs:
           base="${VIEWER_URL%/}"
           for _ in 1 2 3 4 5 6; do
             if curl -fsS --max-time 20 "$base/" >/dev/null \
-              && curl -fsS --max-time 20 "$base/zh/" >/dev/null; then
+              && curl -fsS --max-time 20 "$base/zh/" >/dev/null \
+              && curl -fsS --max-time 20 "$base/t/" >/dev/null \
+              && curl -fsS --max-time 20 "$base/config.js" | grep -q 'TTYBEAM_RELAY'; then
               echo "Pages smoke test passed"
               exit 0
             fi
@@ -141,7 +143,7 @@ jobs:
           set -euo pipefail
           for _ in 1 2 3 4 5 6; do
             if body="$(curl -fsS --max-time 20 "$RELAY_HEALTH_URL")" \
-              && printf '%s' "$body" | jq -e '.ok == true and .service == "ttybeam-relay"' >/dev/null; then
+              && printf '%s' "$body" | jq -e '.ok == true and .service == "ttybeam-relay" and .protocol == 1' >/dev/null; then
               printf '%s\n' "$body"
               echo "Relay smoke test passed"
               exit 0

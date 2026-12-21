@@ -14,6 +14,18 @@ describe("paste the original share link", () => {
     });
   });
 
+  it("keeps Wave embed and language when recovering a pasted link", () => {
+    const result = parsePastedShareLink(
+      `${origin}/t/${room}?embed=wave&lang=zh-CN&unused=1#k=${secret}&i=${secret}`,
+      origin,
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      pathname: `/t/${room}`,
+      search: "?embed=wave&lang=zh-CN",
+    });
+  });
+
   it("does not redirect or turn pasted text into a share without a key", () => {
     expect(parsePastedShareLink(`https://other.example/t/${room}#k=${secret}`, origin))
       .toEqual({ok:false,error:"different_viewer"});

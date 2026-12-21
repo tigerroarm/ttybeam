@@ -27,6 +27,8 @@ type waveAttached struct {
 	backend  *streamBackend
 	block    wave.Block
 	closable bool
+	pending  []wave.Event
+	ready    bool
 }
 
 type waveBridge struct {
@@ -97,9 +99,12 @@ func RunWave(ctx context.Context, cfg Config, opts WaveConfig, streams Streams) 
 			excluded[trimmed] = true
 		}
 	}
-	if currentBlockID != "" {
-		excluded[currentBlockID] = true
+	if currentBlockID == "" {
+		return localizedError(
+			"Could not identify the Wave pane running ttybeam attach. Sharing that pane would loop the viewer.",
+			"无法确认正在运行 ttybeam attach 的 Wave 面板；分享该面板会让查看页形成循环")
 	}
+	excluded[currentBlockID] = true
 
 	terminalBlocks := make([]wave.Block, 0, len(blocks))
 	for _, block := range blocks {
@@ -132,7 +137,7 @@ func RunWave(ctx context.Context, cfg Config, opts WaveConfig, streams Streams) 
 	if err != nil {
 		return err
 	}
-	endpoint, err := relay.Endpoint(cfg.RelayURL, material.RoomID)
+	endpoints, err := relay.CandidateEndpoints(cfg.RelayURL, material.RoomID)
 	if err != nil {
 		return err
 	}
@@ -156,6 +161,7 @@ func RunWave(ctx context.Context, cfg Config, opts WaveConfig, streams Streams) 
 		terminalBlocks[0].TabID,
 	)
 
+	go bridge.eventLoop()
 	for _, block := range terminalBlocks {
 		if err := bridge.attachBlock(runCtx, block, false, false, false, 0, 0); err != nil {
 			host.close()
@@ -164,14 +170,14 @@ func RunWave(ctx context.Context, cfg Config, opts WaveConfig, streams Streams) 
 	}
 
 	host.setCreateSessionCallback(bridge.createRemoteSession)
-	if err := host.connect(runCtx, endpoint); err != nil {
+	endpoint, err := host.connectAny(runCtx, endpoints)
+	if err != nil {
 		host.close()
 		return err
 	}
 	host.startWriter()
 	defer host.close()
 	go host.readLoop()
-	go bridge.eventLoop()
 	bridge.startSessions()
 
 	humanOut := io.Writer(streams.Out)
@@ -242,8 +248,7 @@ func RunWave(ctx context.Context, cfg Config, opts WaveConfig, streams Streams) 
 		reason = text("Wave connection failed", "Wave 连接异常")
 	}
 
-	host.sendWorkspaceEnd(reason)
-	host.close()
+	host.finish(reason)
 	if runErr != nil {
 		return runErr
 	}
@@ -298,11 +303,6 @@ func (b *waveBridge) attachBlock(
 	if snapshotSize <= 0 {
 		snapshotSize = defaultWaveSnapshotBytes
 	}
-	_, snapshot, snapshotErr := b.client.DebugTerm(ctx, block.BlockID, snapshotSize)
-	if snapshotErr != nil {
-		snapshot = nil
-	}
-
 	backend := newStreamBackend(
 		func(data []byte) error {
 			writeCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -317,9 +317,6 @@ func (b *waveBridge) attachBlock(
 	session, err := newExternalWorkspaceSession(title, backend, cols, rows, closable, "wave")
 	if err != nil {
 		return err
-	}
-	if len(snapshot) > 0 {
-		session.ring.Write(snapshot)
 	}
 	if err := b.host.addSession(session); err != nil {
 		return err
@@ -339,6 +336,30 @@ func (b *waveBridge) attachBlock(
 			"could not subscribe to Wave terminal %s: %w",
 			"订阅 Wave 终端 %s 失败: %w",
 			shortBlockID(block.BlockID), err)
+	}
+	_, snapshot, snapshotErr := b.client.DebugTerm(ctx, block.BlockID, snapshotSize)
+	if snapshotErr != nil {
+		b.mu.Lock()
+		delete(b.attached, block.BlockID)
+		b.mu.Unlock()
+		b.host.finishSession(session, 1)
+		return localizedErrorf(
+			"could not read Wave terminal %s: %w",
+			"读取 Wave 终端 %s 失败: %w",
+			shortBlockID(block.BlockID), snapshotErr)
+	}
+	if len(snapshot) > 0 {
+		session.ring.Write(snapshot)
+	}
+	b.mu.Lock()
+	pending := attached.pending
+	attached.pending = nil
+	attached.ready = true
+	b.mu.Unlock()
+	for _, event := range pending {
+		if event.Event == wave.EventBlockClose {
+			b.handleEvent(event)
+		}
 	}
 
 	if b.started.Load() {
@@ -495,6 +516,11 @@ func (b *waveBridge) handleEvent(event wave.Event) {
 		}
 		b.mu.Lock()
 		attached := b.attached[data.ZoneID]
+		if attached != nil && !attached.ready {
+			attached.pending = append(attached.pending, event)
+			b.mu.Unlock()
+			return
+		}
 		b.mu.Unlock()
 		if attached == nil {
 			return
@@ -508,9 +534,17 @@ func (b *waveBridge) handleEvent(event wave.Event) {
 			if err != nil {
 				return
 			}
-			attached.backend.Push(chunk)
+			if !attached.backend.Push(chunk) {
+				b.fail(localizedError(
+					"Wave terminal output overflowed; the share stopped to avoid a corrupted replay",
+					"Wave 终端输出积压，为避免回放损坏已结束分享"))
+			}
 		case "truncate":
-			attached.backend.Push([]byte("\x1b[2J\x1b[H"))
+			if !attached.backend.Push([]byte("\x1b[2J\x1b[H")) {
+				b.fail(localizedError(
+					"Wave terminal output overflowed; the share stopped to avoid a corrupted replay",
+					"Wave 终端输出积压，为避免回放损坏已结束分享"))
+			}
 		}
 	case wave.EventBlockClose:
 		blockID := event.ClosedBlockID()
@@ -519,6 +553,11 @@ func (b *waveBridge) handleEvent(event wave.Event) {
 		}
 		b.mu.Lock()
 		attached := b.attached[blockID]
+		if attached != nil && !attached.ready {
+			attached.pending = append(attached.pending, event)
+			b.mu.Unlock()
+			return
+		}
 		delete(b.attached, blockID)
 		b.mu.Unlock()
 		if attached != nil {
@@ -739,6 +778,11 @@ func RunWaveJoin(ctx context.Context, cfg WaveJoinConfig, streams Streams) error
 
 	tabID := strings.TrimSpace(os.Getenv("WAVETERM_TABID"))
 	blockID := strings.TrimSpace(os.Getenv("WAVETERM_BLOCKID"))
+	if blockID == "" {
+		if claims, claimsErr := wave.ParseClaims(token); claimsErr == nil {
+			blockID = strings.TrimSpace(claims.BlockID)
+		}
+	}
 	if tabID == "" && blockID != "" {
 		if info, infoErr := client.BlockInfo(ctx, blockID); infoErr == nil {
 			tabID = info.TabID
@@ -754,15 +798,21 @@ func RunWaveJoin(ctx context.Context, cfg WaveJoinConfig, streams Streams) error
 	targetBlockID := ""
 	switch strings.ToLower(strings.TrimSpace(cfg.Split)) {
 	case "", "right", "splitright", "h":
-		if blockID != "" {
-			targetAction = "splitright"
-			targetBlockID = blockID
+		if blockID == "" {
+			return localizedError(
+				"Could not find the current Wave pane to split. Run this inside a Wave terminal pane.",
+				"找不到当前 Wave 面板，无法分屏；请在 Wave 的终端面板里运行")
 		}
+		targetAction = "splitright"
+		targetBlockID = blockID
 	case "down", "splitdown", "v":
-		if blockID != "" {
-			targetAction = "splitdown"
-			targetBlockID = blockID
+		if blockID == "" {
+			return localizedError(
+				"Could not find the current Wave pane to split. Run this inside a Wave terminal pane.",
+				"找不到当前 Wave 面板，无法分屏；请在 Wave 的终端面板里运行")
 		}
+		targetAction = "splitdown"
+		targetBlockID = blockID
 	case "tab", "none":
 	default:
 		return localizedErrorf(

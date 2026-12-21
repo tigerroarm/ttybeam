@@ -50,7 +50,7 @@ func Open(argv, environment []string, size Size) (*Session, error) {
 	cmd.Env = environment
 	file, err := creackpty.Start(cmd)
 	if err != nil {
-		return nil, fmt.Errorf("ttybeam: start pty: %w", err)
+		return nil, fmt.Errorf("start pty: %w", err)
 	}
 
 	session := &Session{cmd: cmd, file: file}

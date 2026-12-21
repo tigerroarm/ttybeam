@@ -16,6 +16,7 @@ import {
   inputAAD,
   isViewerId,
   isWaveEmbeddedViewer,
+  candidateRelayUrls,
   normalizeRelayUrl,
   openHostFrame,
   openOutputSequenceAccepted,
@@ -163,6 +164,24 @@ describe("relay URL normalization", () => {
     const url = new URL(normalizeRelayUrl("http://localhost:8787", roomId));
     expect(url.protocol).toBe("ws:");
     expect(url.pathname).toBe("/ws");
+  });
+
+  it("adds the documented fallback only for the default public relay", () => {
+    const defaults = candidateRelayUrls(
+      "wss://ttybeam-relay.difanmu.workers.dev/ws",
+      "wss://relay.difan.dpdns.org/ws",
+      roomId,
+    );
+    expect(defaults).toHaveLength(2);
+    expect(defaults[0]).toContain("ttybeam-relay.difanmu.workers.dev");
+    expect(defaults[1]).toContain("relay.difan.dpdns.org");
+
+    const custom = candidateRelayUrls(
+      "wss://relay.example/ws",
+      "wss://relay.difan.dpdns.org/ws",
+      roomId,
+    );
+    expect(custom).toHaveLength(1);
   });
 });
 

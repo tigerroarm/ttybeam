@@ -20,7 +20,11 @@ import (
 	"github.com/tigerroarm/ttybeam/internal/pty"
 )
 
-const outboundQueueCapacity = 256
+const (
+	outboundQueueCapacity = 1024
+	outboundEnqueueWait   = 10 * time.Second
+	outboundFlushWait     = 2 * time.Second
+)
 
 type localizedSentinel struct {
 	english string
@@ -65,8 +69,9 @@ type hostSession struct {
 	sessionSeq int
 	initialEnd chan int
 
-	outbound   chan outboundMessage
-	writerStop chan struct{}
+	outbound    chan outboundMessage
+	writerStop  chan struct{}
+	enqueueWait time.Duration
 
 	errCh     chan error
 	outputSeq uint64
@@ -77,17 +82,48 @@ type hostSession struct {
 
 func newHostSession(cfg Config, material protocol.Material, codec *wire.Codec) *hostSession {
 	return &hostSession{
-		codec:      codec,
-		material:   material,
-		cfg:        cfg,
-		started:    time.Now(),
-		errCh:      make(chan error, 1),
-		initialEnd: make(chan int, 1),
-		viewerSeq:  protocol.NewViewerSequenceTracker(),
-		sessions:   make(map[string]*workspaceSession),
-		outbound:   make(chan outboundMessage, outboundQueueCapacity),
-		writerStop: make(chan struct{}),
+		codec:       codec,
+		material:    material,
+		cfg:         cfg,
+		started:     time.Now(),
+		errCh:       make(chan error, 1),
+		initialEnd:  make(chan int, 1),
+		viewerSeq:   protocol.NewViewerSequenceTracker(),
+		sessions:    make(map[string]*workspaceSession),
+		outbound:    make(chan outboundMessage, outboundQueueCapacity),
+		writerStop:  make(chan struct{}),
+		enqueueWait: outboundEnqueueWait,
 	}
+}
+
+func (h *hostSession) connectAny(ctx context.Context, endpoints []string) (string, error) {
+	if len(endpoints) == 0 {
+		return "", localizedError("relay URL is missing", "缺少中继地址")
+	}
+	var last error
+	for index, endpoint := range endpoints {
+		err := h.connect(ctx, endpoint)
+		if err == nil {
+			return endpoint, nil
+		}
+		last = err
+		h.resetAfterFailedConnect()
+		if index+1 == len(endpoints) {
+			break
+		}
+	}
+	return "", last
+}
+
+func (h *hostSession) resetAfterFailedConnect() {
+	if h.ws != nil {
+		_ = h.ws.Close()
+		h.ws = nil
+	}
+	h.closed.Store(false)
+	h.closeMu = sync.Once{}
+	h.writerStop = make(chan struct{})
+	h.writerMu = sync.Once{}
 }
 
 func (h *hostSession) connect(ctx context.Context, endpoint string) error {
@@ -117,41 +153,48 @@ func (h *hostSession) connect(ctx context.Context, endpoint string) error {
 		Name: h.cfg.Name,
 	}
 	if err := h.writeJSONDirect(hello); err != nil {
-		h.close()
+		h.abortConnect()
 		return localizedErrorf("could not send relay hello: %w", "发送中继问候消息失败: %w", err)
 	}
 
 	if err := h.ws.SetReadDeadline(time.Now().Add(10 * time.Second)); err != nil {
-		h.close()
+		h.abortConnect()
 		return localizedErrorf("could not set the relay handshake deadline: %w", "设置中继握手期限失败: %w", err)
 	}
 	messageType, payload, err := h.ws.ReadMessage()
 	if err != nil {
-		h.close()
+		h.abortConnect()
 		return localizedErrorf("timed out waiting for relay ready: %w", "等待中继就绪消息失败: %w", err)
 	}
 	if messageType != websocket.TextMessage {
-		h.close()
+		h.abortConnect()
 		return localizedError("relay ready must be a text JSON message", "中继就绪消息必须是文本 JSON")
 	}
 	var ready protocol.Ready
 	if err := json.Unmarshal(payload, &ready); err != nil {
-		h.close()
+		h.abortConnect()
 		return localizedErrorf("could not parse relay ready: %w", "解析中继就绪消息失败: %w", err)
 	}
 	if ready.V != protocol.Version || ready.T != "ready" || ready.Role != "host" {
-		h.close()
+		h.abortConnect()
 		return localizedError("the relay did not confirm the host room", "中继没有确认主机房间")
 	}
 	if ready.Room != "" && ready.Room != h.material.RoomID {
-		h.close()
+		h.abortConnect()
 		return localizedError("relay ready returned the wrong room", "中继就绪消息返回了错误的房间")
 	}
 	if err := h.ws.SetReadDeadline(time.Time{}); err != nil {
-		h.close()
+		h.abortConnect()
 		return localizedErrorf("could not clear the relay read deadline: %w", "清除中继读取期限失败: %w", err)
 	}
 	return nil
+}
+
+func (h *hostSession) abortConnect() {
+	if h.ws != nil {
+		_ = h.ws.Close()
+		h.ws = nil
+	}
 }
 
 func (h *hostSession) startWriter() {
@@ -160,6 +203,7 @@ func (h *hostSession) startWriter() {
 			for {
 				select {
 				case <-h.writerStop:
+					h.drainOutbound()
 					return
 				case message := <-h.outbound:
 					if err := h.writeMessageDirect(message.messageType, message.payload); err != nil {
@@ -276,9 +320,6 @@ func (h *hostSession) handleControl(payload []byte) {
 
 func (h *hostSession) handleViewerJoin(viewerID, _ string) {
 	if !h.viewerSeq.Join(viewerID) {
-		h.report(localizedError(
-			"the viewer identity table is full or contains a duplicate; the new connection was rejected",
-			"viewer 身份表已满或收到重复身份，已拒绝新连接"))
 		return
 	}
 	h.streamMu.Lock()
@@ -287,7 +328,7 @@ func (h *hostSession) handleViewerJoin(viewerID, _ string) {
 	h.streamMu.Unlock()
 
 	h.notifyViewers(viewers)
-	if err != nil {
+	if err != nil && !errors.Is(err, errOutboundBackpressure) && !errors.Is(err, net.ErrClosed) {
 		h.report(localizedErrorf("could not send the workspace snapshot to the new viewer: %w", "向新 viewer 发送工作区快照失败: %w", err))
 	}
 }
@@ -333,7 +374,7 @@ func (h *hostSession) serveSession(session *workspaceSession, localOut io.Writer
 					h.report(localizedErrorf("could not write to the local terminal: %w", "写入本地终端失败: %w", writeErr))
 				}
 			}
-			if publishErr := h.publishSession(session.id, chunk); publishErr != nil {
+			if publishErr := h.publishSession(session.id, chunk); publishErr != nil && !errors.Is(publishErr, errOutboundBackpressure) {
 				h.report(publishErr)
 			}
 		}
@@ -392,14 +433,20 @@ func (h *hostSession) resizeSession(sid string, cols, rows int) error {
 	return h.sendOutputJSONLocked(h.metaLocked(session))
 }
 
-func (h *hostSession) resizeInitial(cols, rows int) error {
+func (h *hostSession) resizeLocalSessions(cols, rows int) error {
 	h.streamMu.Lock()
-	sid := h.initialID
+	ids := append([]string(nil), h.order...)
 	h.streamMu.Unlock()
-	if sid == "" {
+	if len(ids) == 0 {
 		return fmt.Errorf("initial session not found")
 	}
-	return h.resizeSession(sid, cols, rows)
+	var first error
+	for _, sid := range ids {
+		if err := h.resizeSession(sid, cols, rows); err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
 }
 
 func (h *hostSession) createRemoteSession(cols, rows int) {
@@ -532,7 +579,9 @@ func (h *hostSession) finishSession(session *workspaceSession, code int) {
 	h.streamMu.Unlock()
 
 	if session.backend != nil {
+		h.inputMu.Lock()
 		_ = session.backend.Close()
+		h.inputMu.Unlock()
 	}
 }
 
@@ -564,6 +613,12 @@ func (h *hostSession) sendWorkspaceEnd(reason string) {
 	}); err != nil {
 		h.report(localizedErrorf("could not send the workspace ended state: %w", "发送工作区结束状态失败: %w", err))
 	}
+}
+
+func (h *hostSession) finish(reason string) {
+	h.sendWorkspaceEnd(reason)
+	h.flushOutbound(outboundFlushWait)
+	h.close()
 }
 
 func (h *hostSession) sendWorkspaceLocked(viewerID string) error {
@@ -720,16 +775,22 @@ func (h *hostSession) handleViewerFrame(frame []byte) {
 func (h *hostSession) writeSessionInput(sid string, raw []byte) {
 	h.streamMu.Lock()
 	session := h.sessions[sid]
-	h.streamMu.Unlock()
-	if session == nil || session.closed {
+	if session == nil || session.closed || session.backend == nil {
+		h.streamMu.Unlock()
 		return
 	}
+	backend := session.backend
+	h.streamMu.Unlock()
 
 	h.inputMu.Lock()
 	defer h.inputMu.Unlock()
-	if session.backend != nil {
-		_, _ = session.backend.Write(raw)
+	h.streamMu.Lock()
+	closed := session.closed || h.sessions[sid] != session
+	h.streamMu.Unlock()
+	if closed {
+		return
 	}
+	_, _ = backend.Write(raw)
 }
 
 func (h *hostSession) handleRemoteControl(action, sid string, cols, rows int) {
@@ -775,13 +836,49 @@ func (h *hostSession) enqueueMessage(messageType int, payload []byte) error {
 	if h.closed.Load() {
 		return net.ErrClosed
 	}
+	message := outboundMessage{messageType: messageType, payload: payload}
 	select {
 	case <-h.writerStop:
 		return net.ErrClosed
-	case h.outbound <- outboundMessage{messageType: messageType, payload: payload}:
+	case h.outbound <- message:
 		return nil
 	default:
+	}
+
+	wait := h.enqueueWait
+	if wait <= 0 {
+		wait = outboundEnqueueWait
+	}
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case <-h.writerStop:
+		return net.ErrClosed
+	case h.outbound <- message:
+		return nil
+	case <-timer.C:
 		return errOutboundBackpressure
+	}
+}
+
+func (h *hostSession) flushOutbound(timeout time.Duration) {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if len(h.outbound) == 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func (h *hostSession) drainOutbound() {
+	for {
+		select {
+		case message := <-h.outbound:
+			_ = h.writeMessageDirect(message.messageType, message.payload)
+		default:
+			return
+		}
 	}
 }
 
@@ -824,16 +921,18 @@ func (h *hostSession) closeSessions() {
 		if session == nil || session.backend == nil {
 			continue
 		}
+		h.inputMu.Lock()
 		_ = session.backend.Terminate()
 		_ = session.backend.Close()
+		h.inputMu.Unlock()
 	}
 }
 
 func (h *hostSession) close() {
 	h.closeMu.Do(func() {
-		h.closed.Store(true)
 		h.closeSessions()
 		close(h.writerStop)
+		h.closed.Store(true)
 		if h.ws != nil {
 			deadline := time.Now().Add(time.Second)
 			_ = h.ws.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""), deadline)

@@ -2,7 +2,9 @@ package share
 
 import (
 	"bytes"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestSplitLocalInput(t *testing.T) {
@@ -31,5 +33,26 @@ func TestSplitLocalInput(t *testing.T) {
 				t.Fatalf("stop = %v, want %v", stop, test.stop)
 			}
 		})
+	}
+}
+
+func TestNormalizeTruncatesFractionalTTL(t *testing.T) {
+	t.Parallel()
+
+	cfg := Config{TTL: 1500 * time.Millisecond, Name: "host"}
+	if err := cfg.Normalize(); err != nil {
+		t.Fatalf("Normalize: %v", err)
+	}
+	if cfg.TTL != time.Second {
+		t.Fatalf("ttl = %s, want 1s", cfg.TTL)
+	}
+}
+
+func TestNormalizeRejectsLongHostName(t *testing.T) {
+	t.Parallel()
+
+	cfg := Config{TTL: time.Minute, Name: strings.Repeat("a", 129)}
+	if err := cfg.Normalize(); err == nil {
+		t.Fatal("expected long host name to fail")
 	}
 }
