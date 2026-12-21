@@ -197,8 +197,8 @@ buffer. Reopen the program or create a terminal when you need a complete redraw.
 
 ### Can I type from a phone?
 
-Yes, with a writable link. The narrow layout includes shortcut keys and an IME panel. A
-read-only link can only watch.
+Yes, with a writable link. Phone layouts, including landscape, include shortcut keys and an
+IME panel. A read-only link can only watch.
 
 ### How do I send Chinese input?
 

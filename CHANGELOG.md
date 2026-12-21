@@ -16,6 +16,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Create a browser terminal at the viewer size, and leave that size alone when the host window changes.
 - Keep trying to resume a dropped host connection for the same minute the relay keeps the room.
 - Stop telling a failed install lookup to pin the old 0.3.2 release.
+- Keep phone shortcut keys and the input panel available in landscape, and keep the terminal above the on-screen keyboard.
 
 ## [0.3.4] - 2026-12-21
 
