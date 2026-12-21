@@ -27,6 +27,8 @@ type waveAttached struct {
 	backend  *streamBackend
 	block    wave.Block
 	closable bool
+	pending  []wave.Event
+	ready    bool
 }
 
 type waveBridge struct {
@@ -301,20 +303,6 @@ func (b *waveBridge) attachBlock(
 	if snapshotSize <= 0 {
 		snapshotSize = defaultWaveSnapshotBytes
 	}
-	if err := b.subscribeBlock(ctx, block.BlockID); err != nil {
-		return localizedErrorf(
-			"could not subscribe to Wave terminal %s: %w",
-			"订阅 Wave 终端 %s 失败: %w",
-			shortBlockID(block.BlockID), err)
-	}
-	_, snapshot, snapshotErr := b.client.DebugTerm(ctx, block.BlockID, snapshotSize)
-	if snapshotErr != nil {
-		return localizedErrorf(
-			"could not read Wave terminal %s: %w",
-			"读取 Wave 终端 %s 失败: %w",
-			shortBlockID(block.BlockID), snapshotErr)
-	}
-
 	backend := newStreamBackend(
 		func(data []byte) error {
 			writeCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -330,9 +318,6 @@ func (b *waveBridge) attachBlock(
 	if err != nil {
 		return err
 	}
-	if len(snapshot) > 0 {
-		session.ring.Write(snapshot)
-	}
 	if err := b.host.addSession(session); err != nil {
 		return err
 	}
@@ -341,6 +326,41 @@ func (b *waveBridge) attachBlock(
 	b.mu.Lock()
 	b.attached[block.BlockID] = attached
 	b.mu.Unlock()
+
+	if err := b.subscribeBlock(ctx, block.BlockID); err != nil {
+		b.mu.Lock()
+		delete(b.attached, block.BlockID)
+		b.mu.Unlock()
+		b.host.finishSession(session, 1)
+		return localizedErrorf(
+			"could not subscribe to Wave terminal %s: %w",
+			"订阅 Wave 终端 %s 失败: %w",
+			shortBlockID(block.BlockID), err)
+	}
+	_, snapshot, snapshotErr := b.client.DebugTerm(ctx, block.BlockID, snapshotSize)
+	if snapshotErr != nil {
+		b.mu.Lock()
+		delete(b.attached, block.BlockID)
+		b.mu.Unlock()
+		b.host.finishSession(session, 1)
+		return localizedErrorf(
+			"could not read Wave terminal %s: %w",
+			"读取 Wave 终端 %s 失败: %w",
+			shortBlockID(block.BlockID), snapshotErr)
+	}
+	if len(snapshot) > 0 {
+		session.ring.Write(snapshot)
+	}
+	b.mu.Lock()
+	pending := attached.pending
+	attached.pending = nil
+	attached.ready = true
+	b.mu.Unlock()
+	for _, event := range pending {
+		if event.Event == wave.EventBlockClose {
+			b.handleEvent(event)
+		}
+	}
 
 	if b.started.Load() {
 		go b.host.serveSession(session, nil)
@@ -496,6 +516,11 @@ func (b *waveBridge) handleEvent(event wave.Event) {
 		}
 		b.mu.Lock()
 		attached := b.attached[data.ZoneID]
+		if attached != nil && !attached.ready {
+			attached.pending = append(attached.pending, event)
+			b.mu.Unlock()
+			return
+		}
 		b.mu.Unlock()
 		if attached == nil {
 			return
@@ -528,6 +553,11 @@ func (b *waveBridge) handleEvent(event wave.Event) {
 		}
 		b.mu.Lock()
 		attached := b.attached[blockID]
+		if attached != nil && !attached.ready {
+			attached.pending = append(attached.pending, event)
+			b.mu.Unlock()
+			return
+		}
 		delete(b.attached, blockID)
 		b.mu.Unlock()
 		if attached != nil {

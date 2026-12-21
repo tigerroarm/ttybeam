@@ -72,6 +72,24 @@ func TestAddInitialSession(t *testing.T) {
 	}
 }
 
+func TestAbortConnectKeepsWorkspaceSessions(t *testing.T) {
+	t.Parallel()
+
+	session, err := newWorkspaceSession("shell", nil, 120, 32, true)
+	if err != nil {
+		t.Fatalf("newWorkspaceSession: %v", err)
+	}
+	host := newHostSession(Config{}, protocol.Material{}, nil)
+	if err := host.addInitialSession(session); err != nil {
+		t.Fatalf("addInitialSession: %v", err)
+	}
+	host.abortConnect()
+	host.resetAfterFailedConnect()
+	if host.initialSessionID() != session.id {
+		t.Fatal("failed relay handshake cleared the workspace session")
+	}
+}
+
 func TestWriteSessionInputRequiresKnownSession(t *testing.T) {
 	t.Parallel()
 

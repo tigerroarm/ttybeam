@@ -153,41 +153,48 @@ func (h *hostSession) connect(ctx context.Context, endpoint string) error {
 		Name: h.cfg.Name,
 	}
 	if err := h.writeJSONDirect(hello); err != nil {
-		h.close()
+		h.abortConnect()
 		return localizedErrorf("could not send relay hello: %w", "发送中继问候消息失败: %w", err)
 	}
 
 	if err := h.ws.SetReadDeadline(time.Now().Add(10 * time.Second)); err != nil {
-		h.close()
+		h.abortConnect()
 		return localizedErrorf("could not set the relay handshake deadline: %w", "设置中继握手期限失败: %w", err)
 	}
 	messageType, payload, err := h.ws.ReadMessage()
 	if err != nil {
-		h.close()
+		h.abortConnect()
 		return localizedErrorf("timed out waiting for relay ready: %w", "等待中继就绪消息失败: %w", err)
 	}
 	if messageType != websocket.TextMessage {
-		h.close()
+		h.abortConnect()
 		return localizedError("relay ready must be a text JSON message", "中继就绪消息必须是文本 JSON")
 	}
 	var ready protocol.Ready
 	if err := json.Unmarshal(payload, &ready); err != nil {
-		h.close()
+		h.abortConnect()
 		return localizedErrorf("could not parse relay ready: %w", "解析中继就绪消息失败: %w", err)
 	}
 	if ready.V != protocol.Version || ready.T != "ready" || ready.Role != "host" {
-		h.close()
+		h.abortConnect()
 		return localizedError("the relay did not confirm the host room", "中继没有确认主机房间")
 	}
 	if ready.Room != "" && ready.Room != h.material.RoomID {
-		h.close()
+		h.abortConnect()
 		return localizedError("relay ready returned the wrong room", "中继就绪消息返回了错误的房间")
 	}
 	if err := h.ws.SetReadDeadline(time.Time{}); err != nil {
-		h.close()
+		h.abortConnect()
 		return localizedErrorf("could not clear the relay read deadline: %w", "清除中继读取期限失败: %w", err)
 	}
 	return nil
+}
+
+func (h *hostSession) abortConnect() {
+	if h.ws != nil {
+		_ = h.ws.Close()
+		h.ws = nil
+	}
 }
 
 func (h *hostSession) startWriter() {
