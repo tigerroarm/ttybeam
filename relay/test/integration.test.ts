@@ -749,6 +749,15 @@ describe("TTYBeam relay", () => {
         4_000,
       ),
     ).toMatchObject({ code: "room_expired" });
+
+    const replacement = await host(room, auth, { name: "after-expiry" });
+    expect(replacement.ready).toMatchObject({
+      v: 1,
+      t: "ready",
+      role: "host",
+      room,
+    });
+    replacement.client.close();
   });
 
   it("closes sockets that do not send hello within five seconds", async () => {
