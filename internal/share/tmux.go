@@ -388,7 +388,7 @@ func (b *tmuxBridge) syncPaneSize(pane tmuxPaneRecord) {
 	b.mu.Unlock()
 }
 
-func (b *tmuxBridge) createRemoteSession(_, _ int) {
+func (b *tmuxBridge) createRemoteSession(cols, _ int) {
 	b.mu.Lock()
 	if len(b.attached)+b.creating >= maxWorkspaceSessions {
 		b.mu.Unlock()
@@ -407,7 +407,7 @@ func (b *tmuxBridge) createRemoteSession(_, _ int) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
-	paneID, err := tmuxOutput(ctx, "split-window", "-P", "-F", "#{pane_id}", "-t", b.selfPane)
+	paneID, err := tmuxOutput(ctx, tmuxCreateSplitArgs(b.selfPane, cols, b.helperPaneCols(ctx))...)
 	if err != nil {
 		b.host.sendSessionError(text(
 			fmt.Sprintf("Could not create a tmux pane: %v", err),
@@ -443,6 +443,29 @@ func (b *tmuxBridge) createRemoteSession(_, _ int) {
 		go b.host.serveSession(attached.session, nil)
 		b.announce(attached.session)
 	}
+}
+
+func (b *tmuxBridge) helperPaneCols(ctx context.Context) int {
+	panes, err := listTmuxPanes(ctx, b.window)
+	if err != nil {
+		return 0
+	}
+	for _, pane := range panes {
+		if pane.id == b.selfPane {
+			return pane.cols
+		}
+	}
+	return 0
+}
+
+// tmuxCreateSplitArgs splits the helper pane. A narrower viewer gets a
+// side-by-side pane at that width, so the other shared panes keep their size.
+func tmuxCreateSplitArgs(selfPane string, cols, helperCols int) []string {
+	args := []string{"split-window", "-P", "-F", "#{pane_id}", "-t", selfPane}
+	if cols >= 20 && cols <= 320 && helperCols > cols+1 {
+		args = append(args, "-h", "-l", strconv.Itoa(cols))
+	}
+	return args
 }
 
 func (b *tmuxBridge) watchPanes(ctx context.Context) {
