@@ -126,9 +126,10 @@ textarea {
 
 .viewer-app {
   display: flex;
-  height: 100dvh;
+  height: var(--viewer-height, 100dvh);
   flex-direction: column;
   overflow: hidden;
+  transform: translateY(var(--viewer-offset, 0px));
 }
 
 .viewer-header {
@@ -1381,6 +1382,12 @@ textarea {
 
   .ime-button {
     flex: 1;
+  }
+}
+
+@media (pointer: coarse), (max-height: 500px) and (orientation: landscape) {
+  .mobile-input-ui {
+    display: block;
   }
 }
 
