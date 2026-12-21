@@ -73,11 +73,16 @@ func Run(args []string, stdout, stderr io.Writer) int {
 
 	switch parsed.mode {
 	case modeWaveShare:
-		err = share.RunWave(ctx, parsed.cfg, parsed.wave, share.Streams{
+		streams := share.Streams{
 			In:  os.Stdin,
 			Out: os.Stdout,
 			Err: stderr,
-		})
+		}
+		if strings.TrimSpace(os.Getenv("WAVETERM_JWT")) == "" && strings.TrimSpace(os.Getenv("TMUX")) != "" {
+			err = share.RunTmux(ctx, parsed.cfg, parsed.wave, streams)
+		} else {
+			err = share.RunWave(ctx, parsed.cfg, parsed.wave, streams)
+		}
 	case modeWaveJoin:
 		err = share.RunWaveJoin(ctx, parsed.join, share.Streams{
 			In:  os.Stdin,
@@ -424,9 +429,11 @@ Bash、Zsh、Fish 和任意终端程序都能用:
   ttybeam --shell fish
   ttybeam share -- ssh build-box
 
-attach 模式通过终端宿主提供的本地接口接入已有终端。目前支持 Wave
-Terminal 0.14.5；其他终端程序直接用 ttybeam 或 ttybeam share 新开
-一个共享终端。wave share 仍然可以用，是兼容别名。
+attach 模式通过终端宿主提供的本地接口接入已有终端。目前支持
+tmux，以及 Wave Terminal 0.14.5。在 tmux 里，请另开一个辅助面板
+运行 attach，当前窗口里的其他面板会被分享。其他终端程序直接用
+ttybeam 或 ttybeam share 新开一个共享终端。wave share 仍然可以用，
+是兼容别名。
 
 选项:
   --relay <url>     relay WebSocket 地址（默认环境变量 TTYBEAM_RELAY）
@@ -481,10 +488,11 @@ Any shell or terminal program works:
   ttybeam --shell fish
   ttybeam share -- ssh build-box
 
-attach mode uses the terminal host's local API. The current adapter supports
-Wave Terminal 0.14.5. Other terminal apps can use ttybeam or ttybeam share
-to start a new shared shell. wave share remains available as a compatibility
-alias.
+attach mode uses the terminal host's local API. It supports tmux and
+Wave Terminal 0.14.5. Inside tmux, run attach from a helper pane; the
+other panes in the current window are shared. Other terminal apps can
+use ttybeam or ttybeam share to start a new shared shell. wave share
+remains available as a compatibility alias.
 
 Options:
   --relay <url>       relay WebSocket URL (default: TTYBEAM_RELAY)
