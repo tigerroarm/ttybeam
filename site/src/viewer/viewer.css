@@ -1234,6 +1234,10 @@ textarea {
     margin-right: 0;
   }
 
+  .write-warning span {
+    display: none;
+  }
+
   .viewer-main {
     gap: 0;
     padding: 0;
@@ -1332,8 +1336,26 @@ textarea {
 
   .terminal-footer {
     min-height: 30px;
+    gap: 8px;
     padding-inline: 8px;
     font-size: 12px;
+  }
+
+  .footer-lock,
+  .footer-reconnect {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .footer-lock {
+    flex: 1 1 auto;
+  }
+
+  .footer-reconnect {
+    flex: 0 1 auto;
+    max-width: 58%;
   }
 
   .footer-center {
@@ -1388,6 +1410,10 @@ textarea {
 @media (pointer: coarse), (max-height: 500px) and (orientation: landscape) {
   .mobile-input-ui {
     display: block;
+  }
+
+  .write-warning span {
+    display: none;
   }
 }
 
