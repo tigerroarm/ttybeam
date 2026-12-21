@@ -14,6 +14,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Keep the share running when the first shell exits and another terminal is still open.
 - Create a browser terminal at the viewer size, and leave that size alone when the host window changes.
 - Keep trying to resume a dropped host connection for the same minute the relay keeps the room.
 - Stop telling a failed install lookup to pin the old 0.3.2 release.
