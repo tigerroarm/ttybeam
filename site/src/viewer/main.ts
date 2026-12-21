@@ -280,10 +280,10 @@ function hideOverlay(): void {
   elements.overlay.classList.add("is-hidden");
 }
 
-function applyPermissionUI(writable: boolean): void {
+function applyPermissionUI(writable: boolean, known = true): void {
   elements.app.dataset.mode = writable ? "write" : "read";
-  elements.permissionBadge.hidden = writable;
-  elements.permissionBadgeWrite.hidden = !writable;
+  elements.permissionBadge.hidden = !known || writable;
+  elements.permissionBadgeWrite.hidden = !known || !writable;
   elements.writeWarning.hidden = !writable;
   elements.mobileInputUi.hidden = !writable;
   elements.newSession.hidden = !writable;
@@ -304,7 +304,7 @@ function clearGlobalSessionViews(): void {
 
 function renderSessionError(error: keyof typeof sessionErrorCopy): void {
   clearGlobalSessionViews();
-  applyPermissionUI(false);
+  applyPermissionUI(false, false);
   const needsOriginalLink = error === "missing_key";
   const status = needsOriginalLink
     ? t("Original link needed", "需要原分享链接")

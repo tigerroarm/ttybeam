@@ -23,6 +23,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Let a phone scroll a wide host terminal, keep status toasts off the shortcut row, and add paste plus Ctrl-D, Ctrl-Z, and Ctrl-L.
 - Stop a newly created terminal from switching every other viewer's active tab.
 - Document that Ctrl-] ends a share and Ctrl-C goes to the shared terminal.
+- Do not label a reloaded viewer as read-only before the original link is pasted back.
 
 ## [0.3.2] - 2026-12-11
 
