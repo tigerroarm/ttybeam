@@ -139,12 +139,38 @@ func TestRenderWaveEnglishReadOnly(t *testing.T) {
 	for _, want := range []string{
 		"Read-only link",
 		"switch and watch, but no input",
-		"Ctrl-C",
+		"Ctrl-]",
 		"panes created by this share are removed",
 	} {
 		if !strings.Contains(rendered, want) {
 			t.Fatalf("English Wave render missing %q:\n%s", want, rendered)
 		}
+	}
+}
+
+func TestRenderTmuxDashboardDoesNotMentionWave(t *testing.T) {
+	var out bytes.Buffer
+	info := WaveInfo{
+		Kind:          "tmux",
+		WorkspaceID:   "@3",
+		URL:           "https://viewer.example/t/room#k=out",
+		ReadOnlyURL:   "https://viewer.example/t/room#k=out",
+		WritableURL:   "https://viewer.example/t/room#k=out&i=in",
+		TTL:           30 * time.Minute,
+		Writable:      true,
+		SessionTitles: []string{"shell"},
+	}
+	if err := RenderWave(&out, info, Options{Color: false, Language: "en"}); err != nil {
+		t.Fatalf("RenderWave: %v", err)
+	}
+	rendered := out.String()
+	for _, want := range []string{"TTYBEAM × TMUX", "Ctrl-]", "Ctrl-^", "shared tmux panes keep running"} {
+		if !strings.Contains(rendered, want) {
+			t.Fatalf("tmux render missing %q:\n%s", want, rendered)
+		}
+	}
+	if strings.Contains(rendered, "WAVE") || strings.Contains(rendered, "wave join") {
+		t.Fatalf("tmux render still talks about Wave:\n%s", rendered)
 	}
 }
 

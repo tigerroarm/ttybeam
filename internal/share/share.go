@@ -354,7 +354,13 @@ func resetShareTimer(timer *time.Timer, host *hostSession) {
 }
 
 func watchExtendShortcut(ctx context.Context, input io.Reader, extend func()) func() {
-	if input == nil || extend == nil {
+	return watchAttachShortcuts(ctx, input, nil, nil, extend)
+}
+
+// watchAttachShortcuts reads the helper pane without waiting for Enter.
+// Ctrl-] stops the share, Ctrl-^ reprints the links, and Ctrl-_ extends it.
+func watchAttachShortcuts(ctx context.Context, input io.Reader, stop chan<- struct{}, reprint func(), extend func()) func() {
+	if input == nil {
 		return func() {}
 	}
 	restore := enableImmediateInput(input)
@@ -365,8 +371,25 @@ func watchExtendShortcut(ctx context.Context, input io.Reader, extend func()) fu
 				return
 			}
 			n, err := input.Read(buffer)
-			if n > 0 && bytes.IndexByte(buffer[:n], 0x1f) >= 0 {
-				extend()
+			for _, b := range buffer[:n] {
+				switch b {
+				case 0x1d:
+					if stop != nil {
+						select {
+						case stop <- struct{}{}:
+						default:
+						}
+					}
+					return
+				case 0x1e:
+					if reprint != nil {
+						reprint()
+					}
+				case 0x1f:
+					if extend != nil {
+						extend()
+					}
+				}
 			}
 			if err != nil {
 				return

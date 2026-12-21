@@ -39,6 +39,7 @@ type Options struct {
 }
 
 type WaveInfo struct {
+	Kind          string
 	RoomID        string
 	HostName      string
 	WorkspaceID   string
@@ -132,17 +133,28 @@ func RenderWave(w io.Writer, info WaveInfo, opts Options) error {
 		labelText = tr(lang, "Writable link", "可操作链接")
 	}
 
+	tmux := info.Kind == "tmux"
+	banner := "━━━  TTYBEAM × WAVE  ━━━━━━━━━━━━━━━━━━━━━"
+	intro := tr(lang,
+		"Bring the terminals already running in Wave to another device or another Wave window.",
+		"把 Wave 里正在跑的终端，带到另一台设备或另一个 Wave。")
+	sourceLabel := "Wave"
+	if tmux {
+		banner = "━━━  TTYBEAM × TMUX  ━━━━━━━━━━━━━━━━━━━━━"
+		intro = tr(lang,
+			"Share the other panes in this tmux window with another device.",
+			"把这个 tmux 窗口里的其他面板分享到另一台设备。")
+		sourceLabel = "tmux"
+	}
+
 	fmt.Fprintln(&b)
-	fmt.Fprintf(&b, "  %s\n", paint(opts.Color, green+bold, "━━━  TTYBEAM × WAVE  ━━━━━━━━━━━━━━━━━━━━━"))
-	fmt.Fprintf(&b, "  %s\n\n", paint(opts.Color, blue,
-		tr(lang,
-			"Bring the terminals already running in Wave to another device or another Wave window.",
-			"把 Wave 里正在跑的终端，带到另一台设备或另一个 Wave。")))
+	fmt.Fprintf(&b, "  %s\n", paint(opts.Color, green+bold, banner))
+	fmt.Fprintf(&b, "  %s\n\n", paint(opts.Color, blue, intro))
 
 	fmt.Fprintf(&b, "  %s  %s\n",
 		paint(opts.Color, muted, "● "+tr(lang, "online", "已上线")),
 		paint(opts.Color, green, tr(lang, "encrypted relay · no desktop sharing", "加密中转，不共享桌面")))
-	fmt.Fprintf(&b, "  %s  %s\n", label(opts.Color, "Wave"), shortID(info.WorkspaceID))
+	fmt.Fprintf(&b, "  %s  %s\n", label(opts.Color, sourceLabel), shortID(info.WorkspaceID))
 	fmt.Fprintf(&b, "  %s  %s\n", label(opts.Color, tr(lang, "Host", "主机")), info.HostName)
 	fmt.Fprintf(&b, "  %s  %d  %s\n",
 		label(opts.Color, tr(lang, "Terminals", "终端")),
@@ -170,13 +182,18 @@ func RenderWave(w io.Writer, info WaveInfo, opts Options) error {
 		renderReadOnlyAlternative(&b, info.ReadOnlyURL, link, opts.Color, lang)
 	}
 	fmt.Fprintln(&b)
-	fmt.Fprintf(&b, "  %s\n", paint(opts.Color, muted,
-		tr(lang, "Open it in Wave on another device:", "在另一台设备的 Wave 里运行：")))
-	fmt.Fprintf(&b, "  ttybeam wave join %s\n", paint(opts.Color, green, shQuote(link)))
-	fmt.Fprintf(&b, "  %s\n", paint(opts.Color, muted,
-		tr(lang,
-			"Or open the link in any device’s browser, without installing Wave.",
-			"也可以在任意设备的浏览器打开链接，不用安装 Wave。")))
+	if tmux {
+		fmt.Fprintf(&b, "  %s\n", paint(opts.Color, muted,
+			tr(lang, "Open the link in a browser on the other device.", "在另一台设备的浏览器里打开链接。")))
+	} else {
+		fmt.Fprintf(&b, "  %s\n", paint(opts.Color, muted,
+			tr(lang, "Open it in Wave on another device:", "在另一台设备的 Wave 里运行：")))
+		fmt.Fprintf(&b, "  ttybeam wave join %s\n", paint(opts.Color, green, shQuote(link)))
+		fmt.Fprintf(&b, "  %s\n", paint(opts.Color, muted,
+			tr(lang,
+				"Or open the link in any device’s browser, without installing Wave.",
+				"也可以在任意设备的浏览器打开链接，不用安装 Wave。")))
+	}
 
 	if opts.ShowQR {
 		fmt.Fprintln(&b)
@@ -188,10 +205,15 @@ func RenderWave(w io.Writer, info WaveInfo, opts Options) error {
 	}
 
 	fmt.Fprintln(&b)
-	fmt.Fprintf(&b, "  %s\n", paint(opts.Color, muted,
-		tr(lang,
-			"Press Ctrl-C to stop sharing. Existing Wave terminals keep running; panes created by this share are removed.",
-			"按 Ctrl-C 停止分享。Wave 原有的终端会继续运行，这次分享创建的面板会被删除。")))
+	stopText := tr(lang,
+		"Press Ctrl-] to stop sharing, or Ctrl-^ to show the links again. Existing Wave terminals keep running; panes created by this share are removed.",
+		"按 Ctrl-] 停止分享，或按 Ctrl-^ 再次显示链接。Wave 原有的终端会继续运行，这次分享创建的面板会被删除。")
+	if tmux {
+		stopText = tr(lang,
+			"Press Ctrl-] to stop sharing, or Ctrl-^ to show the links again. The shared tmux panes keep running.",
+			"按 Ctrl-] 停止分享，或按 Ctrl-^ 再次显示链接。已分享的 tmux 面板会继续运行。")
+	}
+	fmt.Fprintf(&b, "  %s\n", paint(opts.Color, muted, stopText))
 	fmt.Fprintln(&b)
 	_, err := io.WriteString(w, b.String())
 	return err
