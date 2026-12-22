@@ -353,10 +353,6 @@ func resetShareTimer(timer *time.Timer, host *hostSession) {
 	timer.Reset(time.Until(host.deadline()))
 }
 
-func watchExtendShortcut(ctx context.Context, input io.Reader, extend func()) func() {
-	return watchAttachShortcuts(ctx, input, nil, nil, extend)
-}
-
 // watchAttachShortcuts reads the helper pane without waiting for Enter.
 // Ctrl-] stops the share, Ctrl-^ reprints the links, and Ctrl-_ extends it.
 func watchAttachShortcuts(ctx context.Context, input io.Reader, stop chan<- struct{}, reprint func(), extend func()) func() {
@@ -379,8 +375,8 @@ func watchAttachShortcuts(ctx context.Context, input io.Reader, stop chan<- stru
 						case stop <- struct{}{}:
 						default:
 						}
+						return
 					}
-					return
 				case 0x1e:
 					if reprint != nil {
 						reprint()

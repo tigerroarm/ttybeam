@@ -250,6 +250,9 @@ loop:
 			reason = text("stopped from the host", "已从主机停止分享")
 			break loop
 		case <-host.WorkspaceIdle():
+			if !host.claimIdleShutdown() {
+				continue
+			}
 			reason = text("no shared terminal remains", "已经没有仍在分享的终端")
 			break loop
 		case <-timer.C:
@@ -277,6 +280,9 @@ loop:
 					reason = text("stopped from the host", "已从主机停止分享")
 					break loop
 				case <-host.WorkspaceIdle():
+					if !host.claimIdleShutdown() {
+						continue tmuxReconnect
+					}
 					reconnectCancel()
 					<-result
 					reason = text("no shared terminal remains", "已经没有仍在分享的终端")

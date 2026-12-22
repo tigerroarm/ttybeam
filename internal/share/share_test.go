@@ -2,6 +2,7 @@ package share
 
 import (
 	"bytes"
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -112,5 +113,65 @@ func TestHostResumeWindowMatchesRelayGrace(t *testing.T) {
 	t.Parallel()
 	if hostResumeWindow != 60*time.Second {
 		t.Fatalf("host resume window = %s, want 60s", hostResumeWindow)
+	}
+}
+
+func TestAttachShortcutsReprintExtendStop(t *testing.T) {
+	t.Parallel()
+	events := make(chan string, 4)
+	stop := make(chan struct{}, 1)
+	restore := watchAttachShortcuts(context.Background(), strings.NewReader("normal\x1e\x1f\x1d\x1e"), stop,
+		func() { events <- "reprint" }, func() { events <- "extend" })
+	defer restore()
+	select {
+	case <-stop:
+	case <-time.After(time.Second):
+		t.Fatal("stop shortcut was not received")
+	}
+	for _, want := range []string{"reprint", "extend"} {
+		select {
+		case got := <-events:
+			if got != want {
+				t.Fatalf("shortcut = %q, want %q", got, want)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("missing %s shortcut", want)
+		}
+	}
+	select {
+	case <-events:
+		t.Fatal("processed a shortcut after stop")
+	default:
+	}
+}
+
+func TestAttachShortcutsIgnoreDisabledStop(t *testing.T) {
+	t.Parallel()
+	extended := make(chan struct{}, 1)
+	restore := watchAttachShortcuts(context.Background(), strings.NewReader("\x1d\x1f"), nil, nil, func() { extended <- struct{}{} })
+	defer restore()
+	select {
+	case <-extended:
+	case <-time.After(time.Second):
+		t.Fatal("disabled stop swallowed an enabled extend shortcut")
+	}
+}
+
+func TestIdleSignalDoesNotCloseNewlyOpenedTerminal(t *testing.T) {
+	t.Parallel()
+	host := &hostSession{
+		sessions:      map[string]*workspaceSession{},
+		workspaceIdle: make(chan struct{}, 1),
+	}
+	host.noteInitialGone()
+	<-host.WorkspaceIdle()
+	host.streamMu.Lock()
+	host.sessions["new"] = &workspaceSession{id: "new"}
+	host.streamMu.Unlock()
+	if host.claimIdleShutdown() {
+		t.Fatal("stale idle signal closed a newly opened terminal")
+	}
+	if host.closed.Load() {
+		t.Fatal("stale idle signal marked workspace closed")
 	}
 }

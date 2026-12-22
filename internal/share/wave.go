@@ -247,6 +247,9 @@ waveLoop:
 			reason = text("stopped from the host", "已从主机停止分享")
 			break waveLoop
 		case <-host.WorkspaceIdle():
+			if !host.claimIdleShutdown() {
+				continue
+			}
 			reason = text("no shared terminal remains", "已经没有仍在分享的终端")
 			break waveLoop
 		case <-timer.C:
@@ -274,6 +277,9 @@ waveLoop:
 					reason = text("stopped from the host", "已从主机停止分享")
 					break waveLoop
 				case <-host.WorkspaceIdle():
+					if !host.claimIdleShutdown() {
+						continue waveReconnect
+					}
 					cancel()
 					<-result
 					reason = text("no shared terminal remains", "已经没有仍在分享的终端")
