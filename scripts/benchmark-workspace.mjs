@@ -41,6 +41,18 @@ for raw in sys.stdin:
     elif command == "short-burst":
         sys.stdout.write(("abcdefghij" * 7 + "\\n") * 96)
         print("TTYBEAM-SHORT-DONE", flush=True)
+    elif command == "fullscreen-probe":
+        import pathlib, time
+        # Header and frame are intentionally sent only once. The counter then
+        # changes while the viewer is offline without resetting the screen.
+        print("\\x1b[?1049h\\x1b[2J\\x1b[HHEADER-QA-SENT-ONCE\\x1b[2;1H[QA FRAME]", end="", flush=True)
+        for i in range(1, 101):
+            print(f"\\x1b[3;1H\\x1b[2KCOUNTER-{i:03}", end="", flush=True)
+            time.sleep(0.05)
+        print("\\x1b[5;1HFINAL-QA", end="", flush=True)
+        pathlib.Path(__file__).with_name("fullscreen.done").write_text("done")
+        sys.stdin.readline()
+        print("\\x1b[?1049l", end="", flush=True)
     elif command.startswith("ping-") and command[5:].isdigit():
         print("TTYBEAM-PONG-" + command[5:], flush=True)
 `;
@@ -119,7 +131,7 @@ try {
   const page=await context.newPage();
   const measureEcho = process.env.TTYBEAM_ECHO_PROBE === "1";
   const measureReplay = process.env.TTYBEAM_REPLAY_PROBE === "1";
-  await page.addInitScript(({probeEnabled,replayEnabled}) => {
+  await page.addInitScript(({probeEnabled,replayEnabled,fullscreenEnabled}) => {
     let current;
     const Native = window.WebSocket;
     window.WebSocket = class extends Native {
@@ -142,9 +154,9 @@ try {
         });
       }
     };
-    if (probeEnabled) window.ttybeamTestSocket = () => current;
+    if (probeEnabled || fullscreenEnabled) window.ttybeamTestSocket = () => current;
     window.ttybeamTestDisconnect = () => current.close(4000,"fixture reconnect");
-  }, {probeEnabled:measureEcho,replayEnabled:measureReplay});
+  }, {probeEnabled:measureEcho,replayEnabled:measureReplay,fullscreenEnabled:process.env.TTYBEAM_FULLSCREEN_PROBE === "1"});
   const rows = ".terminal-mount:not([hidden]) .xterm-rows";
   const start=performance.now();
   await page.goto(url);
@@ -155,6 +167,74 @@ try {
     console.log(JSON.stringify({browser_engine:browserName,link_profile:linkProfile,...timings}));
   }
   assert.equal(new URL(page.url()).hash,"","share key left the address bar");
+
+  // Keep the viewer genuinely offline until the host has finished changing
+  // its alternate screen. Unlike the old burst marker, this final marker
+  // cannot already be in the viewer before disconnect.
+  let fullscreenProbe;
+  if (process.env.TTYBEAM_FULLSCREEN_PROBE === "1") {
+    const doneFile = join(temp, "fullscreen.done");
+    fullscreenProbe = {
+      fixture_started: false, offline_held: false, socket_reconnected: false,
+      screen_correct: false, fresh_nonce: false, revoked: false,
+    };
+    const logProbeError = error => console.log(
+      "fullscreen probe: " + String(error?.message ?? error).replace(/#[^\s"'<>]+/g, "#[redacted]"));
+    try {
+      await page.keyboard.type("fullscreen-probe");
+      await page.keyboard.press("Enter");
+      await watch(rows, "HEADER-QA-SENT-ONCE", page);
+      fullscreenProbe.fixture_started = true;
+      try {
+        await context.setOffline(true);
+        await page.evaluate(() => window.ttybeamTestDisconnect());
+        await page.locator("#connectionBadge.is-offline").waitFor({timeout: 10000});
+        // Ensure the final counter value was generated *after* disconnect.
+        await assert.rejects(readFile(doneFile, "utf8"), {code: "ENOENT"});
+        const until = Date.now() + 12000;
+        for (;;) {
+          const done = await readFile(doneFile, "utf8").catch(error => {
+            if (error.code !== "ENOENT") throw error;
+            return "";
+          });
+          if (done === "done") break;
+          assert.ok(Date.now() < until, "host counter did not finish");
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
+        assert.equal(await page.locator("#connectionBadge.is-online").isVisible(), false);
+        assert.equal(await page.evaluate(() => window.ttybeamTestSocket().readyState === WebSocket.OPEN), false);
+        assert.equal((await page.locator(rows).textContent()).includes("FINAL-QA"), false);
+        fullscreenProbe.offline_held = true;
+      } finally {
+        await context.setOffline(false);
+      }
+      await page.locator("#connectionBadge.is-online").waitFor({timeout: 15000});
+      assert.equal(await page.evaluate(() => window.ttybeamTestSocket().readyState === WebSocket.OPEN), true);
+      fullscreenProbe.socket_reconnected = true;
+      await watch(rows, "FINAL-QA", page);
+      const visible = (await page.locator(rows + " > div").allTextContents()).map(line => line.trim());
+      fullscreenProbe.screen_correct =
+        visible[0] === "HEADER-QA-SENT-ONCE" &&
+        visible[1] === "[QA FRAME]" &&
+        visible[2] === "COUNTER-100" &&
+        visible[4] === "FINAL-QA";
+      console.log(JSON.stringify({fullscreen_visible_rows: visible.slice(0, 6)}));
+    } catch (error) {
+      logProbeError(error);
+    }
+    // Exit the alternate screen, then send a previously unused nonce.
+    // Record input independently even if screen reconstruction failed.
+    try {
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("ping-987654");
+      await page.keyboard.press("Enter");
+      await watch(rows, "TTYBEAM-PONG-987654", page);
+      fullscreenProbe.fresh_nonce = true;
+    } catch (error) {
+      logProbeError(error);
+    }
+    console.log(JSON.stringify({fullscreen_probe_before_revoke: fullscreenProbe}));
+  }
   const latency=[];
   for(let i=0;i<5;i++){
     const started=performance.now();
@@ -309,7 +389,15 @@ try {
     await testTmuxAttach({temp, cli, relay:relayURL.href, viewer:viewerBase, context, watch, rows});
     report.tmux_lifecycle = true;
   }
+  if (fullscreenProbe) {
+    fullscreenProbe.revoked = report.stopped_share_rejected === true;
+    report.fullscreen_probe = fullscreenProbe;
+  }
   console.log(JSON.stringify(report));
+  if (fullscreenProbe) {
+    assert.ok(Object.values(fullscreenProbe).every(Boolean),
+      "fullscreen reconnect probe did not satisfy every criterion");
+  }
 } catch (error) {
   // URLs in browser errors can include synthetic share keys. Even test keys
   // should not leave the test process.
