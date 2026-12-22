@@ -11,7 +11,7 @@ and type. A read-only link can switch and watch, but cannot type. It does not st
 desktop, browser windows, notifications, or other apps.
 
 The main path starts Bash, Zsh, Fish, or another command on the host. The current adapter for
-already-running panes supports Wave Terminal 0.14.5.
+already-running panes supports Wave Terminal 0.14.5 in v0.3.4. To attach tmux panes, use a source build after v0.3.4 or a later release whose notes confirm tmux support.
 
 ### Which shells can I use?
 
@@ -234,7 +234,7 @@ install script.
 
 If `brew` installs an older version than the latest GitHub Release, use the install script.
 The tap updates after the release bottles, and a failed tap push leaves Homebrew on the
-previous formula.
+previous formula. After installation, check `ttybeam --version` and `command -v ttybeam`. If a different copy is first on PATH, reorder PATH or run the new binary by its full path.
 
 ### The install script failed
 

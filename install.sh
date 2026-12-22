@@ -118,6 +118,16 @@ case ":${PATH}:" in
 esac
 say ""
 "${INSTALL_DIR}/${BIN}" --version
+resolved="$(command -v "$BIN" 2>/dev/null || true)"
+# A successful install is not necessarily the executable the shell will choose.
+# Do not execute the other path or change shell startup files automatically.
+if [ -n "$resolved" ] && ! [ "$resolved" -ef "${INSTALL_DIR}/${BIN}" ]; then
+  say ""
+  say "$(msg "Warning: PATH resolves ttybeam to ${resolved}, not the newly installed copy." \
+    "注意：当前 PATH 找到的是 ${resolved}，不是刚安装的程序。")"
+  say "$(msg "Put ${INSTALL_DIR} before that directory on PATH, or run the new binary by its full path; then check ttybeam --version." \
+    "把 ${INSTALL_DIR} 放到 PATH 里那个目录前面，或直接运行新程序的完整路径；再检查 ttybeam --version。")"
+fi
 say ""
 say "$(msg "Start a writable share: ttybeam share" "开始分享（默认可操作）：  ttybeam share")"
 say "$(msg "Watch-only share:       ttybeam share --read-only" "只让对方查看：            ttybeam share --read-only")"

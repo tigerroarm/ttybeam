@@ -52,7 +52,7 @@ ttybeam share --read-only
 
 上面的命令会新建由 TTYBeam 管理的终端。有些终端软件还把已经打开的面板暴露成本地接口，TTYBeam 可以把这些面板也接进来。
 
-目前适配 tmux 和 Wave Terminal 0.14.5。在 tmux 里另开一个辅助面板，然后运行：
+v0.3.4 之后的源码支持 tmux 和 Wave Terminal 0.14.5。正式版 v0.3.4 仅支持 Wave 接入；要使用 tmux，请构建当前 main，或安装发行说明中明确支持 tmux 的更新版本。在 tmux 里另开一个辅助面板，然后运行：
 
 ```sh
 ttybeam attach
@@ -97,7 +97,7 @@ brew install tigerroarm/tap/ttybeam
 curl -fsSL https://raw.githubusercontent.com/tigerroarm/ttybeam/main/install.sh | sh
 ```
 
-脚本会下载最新的 GitHub Release，用 `SHA256SUMS` 校验压缩包，再安装到 `~/.local/bin`。安装脚本会跟随系统语言，也可以用 `TTYBEAM_LANG=en` 或 `TTYBEAM_LANG=zh` 指定。
+脚本会下载最新的 GitHub Release，用 `SHA256SUMS` 校验压缩包，再安装到 `~/.local/bin`。安装脚本会跟随系统语言，也可以用 `TTYBEAM_LANG=en` 或 `TTYBEAM_LANG=zh` 指定。无论使用哪种安装方式，装完请运行 `ttybeam --version`。如果仍是旧版，用 `command -v ttybeam` 检查实际路径、调整 PATH 顺序，或以完整路径运行新程序。
 
 从源码构建：
 
