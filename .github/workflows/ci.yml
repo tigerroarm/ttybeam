@@ -33,6 +33,8 @@ jobs:
           set -euo pipefail
           sh -n install.sh
           bash -n release/build.sh release/verify.sh release/homebrew.sh release/check-version.sh
+      - name: Installer PATH regression
+        run: sh scripts/test-installer-path.sh
       - name: ShellCheck
         run: shellcheck install.sh release/build.sh release/verify.sh release/homebrew.sh release/check-version.sh
 

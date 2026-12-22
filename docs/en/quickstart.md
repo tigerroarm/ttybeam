@@ -87,9 +87,9 @@ The browser opens with a tab for each terminal:
 
 Every viewer shares the same workspace. Up to 8 browser connections and 24 terminals are allowed.
 
-## Existing terminals in Wave
+## Existing terminals in Wave and tmux
 
-The commands above create terminals owned by TTYBeam. The current adapter for existing panes supports Wave Terminal 0.14.5.
+The commands above create terminals owned by TTYBeam. Wave Terminal 0.14.5 is supported by v0.3.4. The tmux adapter is available in source builds after v0.3.4; use current main or a later release whose notes confirm tmux support. In tmux, open a helper pane and run `ttybeam attach`. The other panes in the window stay running after the share ends.
 
 Run this inside a Wave terminal pane:
 

@@ -89,9 +89,9 @@ ttybeam --read-only
 
 多个查看端共用同一个工作区。一次最多 8 个浏览器连接、24 个终端。
 
-## 接入 Wave 里已经开着的终端
+## 接入 Wave 或 tmux 里已经开着的终端
 
-上面的命令会新建由 TTYBeam 管理的终端。已有终端目前只适配 Wave Terminal 0.14.5。
+上面的命令会新建由 TTYBeam 管理的终端。正式版 v0.3.4 支持 Wave Terminal 0.14.5。tmux 接入在 v0.3.4 后的源码中提供；请构建当前 main 或安装发行说明中明确支持 tmux 的后续版本。在 tmux 中另开辅助面板运行 `ttybeam attach`；结束分享时原来的其他面板继续运行。
 
 在 Wave 的终端面板里运行：
 

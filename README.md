@@ -52,7 +52,7 @@ The default lifetime is 30 minutes. Use `--ttl 45m` or `--ttl 2h`; the maximum i
 
 The commands above start terminals controlled by TTYBeam. Some terminal apps also expose their existing panes through a local API, so TTYBeam can attach those panes as well.
 
-The current adapters support tmux and Wave Terminal 0.14.5. Inside tmux, open a helper pane and run:
+Source builds after v0.3.4 support tmux and Wave Terminal 0.14.5. Released v0.3.4 supports Wave only; to use tmux, build current main or install a later release whose notes confirm tmux support. Inside tmux, open a helper pane and run:
 
 ```sh
 ttybeam attach
@@ -97,7 +97,7 @@ Install script:
 curl -fsSL https://raw.githubusercontent.com/tigerroarm/ttybeam/main/install.sh | sh
 ```
 
-The script downloads the latest GitHub Release, checks the archive against `SHA256SUMS`, and installs to `~/.local/bin`. It follows your shell locale; set `TTYBEAM_LANG=en` or `TTYBEAM_LANG=zh` to choose the installer language.
+The script downloads the latest GitHub Release, checks the archive against `SHA256SUMS`, and installs to `~/.local/bin`. It follows your shell locale; set `TTYBEAM_LANG=en` or `TTYBEAM_LANG=zh` to choose the installer language. After either installation, run `ttybeam --version`. If it reports an older copy, check `command -v ttybeam` and fix PATH order or run the intended binary by its full path.
 
 From source:
 

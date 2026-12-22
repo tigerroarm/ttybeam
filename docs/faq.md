@@ -8,7 +8,7 @@
 
 TTYBeam 把一个活着的终端工作区放进浏览器。可写链接可以切换、观看和输入；只读链接可以切换和观看，但不能输入。它不传桌面画面，也不会把浏览器、通知和其他窗口带过去。
 
-主要用法是在发起分享的电脑上启动 Bash、Zsh、Fish 或其他命令。已有终端目前只适配 Wave Terminal 0.14.5。
+主要用法是在发起分享的电脑上启动 Bash、Zsh、Fish 或其他命令。已有终端在 v0.3.4 仅支持 Wave Terminal 0.14.5；tmux 接入需要 v0.3.4 后的源码构建或明确支持 tmux 的后续正式版。
 
 ### 能用哪些 shell？
 
@@ -181,7 +181,7 @@ TTYBeam 回放原始终端字节，不保存 vim、htop、lazygit 等程序的�
 预编译 bottle；如果 Homebrew 开始从源码构建，或者卡在 Command Line Tools 检查，说明 tap
 还是旧的。运行 `brew update` 后重试，或者直接用安装脚本。
 
-如果 `brew` 装到的版本比最新 GitHub Release 旧，改用安装脚本。tap 要等 bottle 完成才会更新；tap 推送失败时，Homebrew 会停在上一份 formula。
+如果 `brew` 装到的版本比最新 GitHub Release 旧，改用安装脚本。tap 要等 bottle 完成才会更新；tap 推送失败时，Homebrew 会停在上一份 formula。安装后运行 `ttybeam --version` 和 `command -v ttybeam` 检查版本与路径；如果其他副本仍排在 PATH 前面，调整顺序或直接运行新程序的完整路径。
 
 ### 安装脚本失败？
 

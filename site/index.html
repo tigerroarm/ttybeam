@@ -261,9 +261,8 @@ ttybeam share -- fish</code></pre>
               </div>
               <h3>Attach panes from a supported terminal app.</h3>
               <p>
-                The current adapter works with Wave Terminal 0.14.5. Run it inside a Wave pane
-                to attach the other terminals in that workspace. The browser can switch, type,
-                and create real Wave panes.
+                Wave Terminal 0.14.5 works with release v0.3.4. Source builds after v0.3.4 also support
+                attaching tmux panes from a helper pane. See your release notes for support.
               </p>
               <pre><code>ttybeam attach</code></pre>
               <div class="join-command">
@@ -530,7 +529,7 @@ ttybeam share -- fish</code></pre>
               <h2 id="installTitle">One binary. Start from any shell.</h2>
               <p>
                 Homebrew for macOS and Linux. The curl installer verifies the release archive
-                against <code>SHA256SUMS</code>. Native Windows hosting is not supported; use WSL.
+                against <code>SHA256SUMS</code>. Check <code>ttybeam --version</code> and <code>command -v ttybeam</code> after installing. Native Windows hosting is not supported; use WSL.
               </p>
             </div>
             <div class="command-list">
@@ -615,8 +614,8 @@ ttybeam share -- fish</code></pre>
               <div class="faq-answer">
                 <p>
                   Some terminal apps expose a local API for their panes. The current adapter
-                  supports Wave Terminal 0.14.5: run <code>ttybeam attach</code> inside a Wave
-                  pane. Existing panes cannot be deleted from the browser; terminals created
+                  supports Wave Terminal 0.14.5 in v0.3.4: run <code>ttybeam attach</code> inside a Wave
+                  pane. For tmux, use a current source build after v0.3.4 or a later release with tmux support. Existing panes cannot be deleted from the browser; terminals created
                   during the share can be closed remotely.
                 </p>
               </div>
