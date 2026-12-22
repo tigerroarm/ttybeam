@@ -7,6 +7,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-22
+
 ### Added
 
 - Let the host extend a running share by 30 minutes with Ctrl-_, up to two hours from the start.
@@ -23,6 +25,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Keep phone shortcut keys and the input panel available in landscape, and keep the terminal above the on-screen keyboard.
 - Create a tmux pane from a narrow viewer at that viewer width, without resizing the other shared panes.
 - Keep a phone view of the host terminal at a readable size, and scroll sideways when that terminal is wider than the screen.
+- Warn if PATH still resolves to another executable after installation without executing or removing it.
+- Keep the workspace's writable-link permissions and trust warning visible in compact layouts.
+- Prevent terminal-creation/shutdown races in attach mode without stopping the original attached panes.
 
 ## [0.3.4] - 2026-12-21
 
@@ -184,6 +189,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - The host uses a bounded asynchronous send queue and ends the session on relay upstream
   congestion instead of blocking the local PTY.
 
+[0.3.5]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.5
 [0.3.4]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.4
 [0.3.3]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.3
 [0.3.2]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.2

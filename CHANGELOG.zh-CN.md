@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-22
+
 ### 新增
 
 - 主机可以按 Ctrl-_ 把进行中的分享续期 30 分钟，最长不超过开始后的两小时。
@@ -23,6 +25,9 @@
 - 手机横屏时仍显示快捷键和输入面板，并让终端保持在屏幕键盘上方。
 - 窄屏查看页在 tmux 分享里新建面板时，按查看页宽度创建，不改其他已分享面板的大小。
 - 手机查看主机终端时保持可读字号；终端比屏幕宽时改为横向滚动。
+- 安装后若 PATH 仍优先找到另一个可执行文件，明确提示，但不运行或删除它。
+- 紧凑布局仍保留可操作链接的权限说明和信任提醒。
+- 修复 attach 模式中新建终端和结束工作区的竞态，不停止原有接入的面板。
 
 ## [0.3.4] - 2026-12-21
 
@@ -163,6 +168,7 @@
 - 浏览器自动重连保留已接受的输出高水位，降低恶意 relay 用旧首帧扰乱重连的风险。
 - host 使用有界异步发送队列；relay 上行拥塞时结束会话并保护本地 PTY，而不是阻塞 shell。
 
+[0.3.5]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.5
 [0.3.4]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.4
 [0.3.3]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.3
 [0.3.2]: https://github.com/tigerroarm/ttybeam/releases/tag/v0.3.2
