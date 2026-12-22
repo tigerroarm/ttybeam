@@ -180,6 +180,7 @@ func RunTmux(ctx context.Context, cfg Config, opts WaveConfig, streams Streams) 
 	defer host.close()
 	host.startReader()
 	bridge.startSessions()
+	host.noteInitialGone()
 	go bridge.watchPanes(runCtx)
 
 	humanOut := io.Writer(streams.Out)
@@ -200,6 +201,7 @@ func RunTmux(ctx context.Context, cfg Config, opts WaveConfig, streams Streams) 
 			primary = links.Writable
 		}
 		if err := ui.RenderWave(humanOut, ui.WaveInfo{
+			Kind:          "tmux",
 			RoomID:        material.RoomID,
 			HostName:      cfg.Name,
 			WorkspaceID:   window,
@@ -219,9 +221,20 @@ func RunTmux(ctx context.Context, cfg Config, opts WaveConfig, streams Streams) 
 		}
 	}
 
+	if outTTY {
+		host.setViewerCallback(func(viewers int) {
+			ui.SetWindowTitle(humanOut, viewers, cfg.Writable)
+		})
+		ui.SetWindowTitle(humanOut, 0, cfg.Writable)
+		defer ui.RestoreWindowTitle(humanOut)
+	}
+
 	timer := time.NewTimer(time.Until(host.deadline()))
 	defer timer.Stop()
-	defer watchExtendShortcut(runCtx, streams.In, host.RequestExtend)()
+	stopRequested := make(chan struct{}, 1)
+	defer watchAttachShortcuts(runCtx, streams.In, stopRequested, func() {
+		printShareLinks(humanOut, nil, links, cfg.Writable)
+	}, host.RequestExtend)()
 	exitCode := 0
 	var reason string
 	var runErr error
@@ -232,6 +245,15 @@ loop:
 		case <-runCtx.Done():
 			exitCode = 130
 			reason = text("received a stop signal", "收到结束信号")
+			break loop
+		case <-stopRequested:
+			reason = text("stopped from the host", "已从主机停止分享")
+			break loop
+		case <-host.WorkspaceIdle():
+			if !host.claimIdleShutdown() {
+				continue
+			}
+			reason = text("no shared terminal remains", "已经没有仍在分享的终端")
 			break loop
 		case <-timer.C:
 			exitCode = 124
@@ -251,6 +273,19 @@ loop:
 					<-result
 					exitCode = 130
 					reason = text("received a stop signal", "收到结束信号")
+					break loop
+				case <-stopRequested:
+					reconnectCancel()
+					<-result
+					reason = text("stopped from the host", "已从主机停止分享")
+					break loop
+				case <-host.WorkspaceIdle():
+					if !host.claimIdleShutdown() {
+						continue tmuxReconnect
+					}
+					reconnectCancel()
+					<-result
+					reason = text("no shared terminal remains", "已经没有仍在分享的终端")
 					break loop
 				case <-timer.C:
 					reconnectCancel()

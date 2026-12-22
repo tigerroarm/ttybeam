@@ -233,3 +233,99 @@ func TestCreateRemoteSessionRunsConfiguredCommand(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+func TestExternalSessionCreationReservesWorkspace(t *testing.T) {
+	t.Parallel()
+	for _, success := range []bool{false, true} {
+		name := "failure releases idle"
+		if success {
+			name = "success keeps workspace alive"
+		}
+		t.Run(name, func(t *testing.T) {
+			h := newHostSession(Config{}, protocol.Material{}, nil)
+			h.noteInitialGone()
+			<-h.WorkspaceIdle()
+			started, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
+			errs := make(chan error, 1)
+			h.setCreateSessionCallback(func(cols, rows int) {
+				close(started)
+				<-release
+				if success {
+					errs <- h.addSession(&workspaceSession{id: "external"})
+				}
+			})
+			go func() { defer close(done); h.handleRemoteControl("create", "", 120, 32) }()
+			<-started
+			claimed := h.claimIdleShutdown()
+			close(release)
+			<-done
+			if claimed {
+				t.Fatal("workspace claimed shutdown during external creation")
+			}
+			if success {
+				if err := <-errs; err != nil {
+					t.Fatalf("external session registration: %v", err)
+				}
+				if h.claimIdleShutdown() {
+					t.Fatal("new terminal did not keep workspace alive")
+				}
+				select {
+				case <-h.WorkspaceIdle():
+					t.Fatal("unexpected idle event")
+				default:
+				}
+			} else {
+				select {
+				case <-h.WorkspaceIdle():
+				case <-time.After(time.Second):
+					t.Fatal("idle was not signaled after failed create")
+				}
+				if !h.claimIdleShutdown() {
+					t.Fatal("workspace could not claim idle after failed create")
+				}
+			}
+		})
+	}
+}
+
+func TestExternalCreateDoesNotStartAfterIdleShutdown(t *testing.T) {
+	t.Parallel()
+	h := newHostSession(Config{}, protocol.Material{}, nil)
+	h.noteInitialGone()
+	if !h.claimIdleShutdown() {
+		t.Fatal("could not claim idle")
+	}
+	h.setCreateSessionCallback(func(int, int) { t.Fatal("external creation started after shutdown") })
+	h.handleRemoteControl("create", "", 120, 32)
+	if err := h.addSession(&workspaceSession{id: "late"}); !errors.Is(err, net.ErrClosed) {
+		t.Fatalf("late external registration = %v, want closed", err)
+	}
+}
+
+func TestIdleShutdownDoesNotCloseLiveTransport(t *testing.T) {
+	t.Parallel()
+	h := newHostSession(Config{}, protocol.Material{}, nil)
+	h.noteInitialGone()
+	if !h.claimIdleShutdown() {
+		t.Fatal("expected idle claim")
+	}
+	if h.closed.Load() {
+		t.Fatal("idle claim closed writer before workspace end")
+	}
+	if !h.ending {
+		t.Fatal("missing workspace end claim")
+	}
+}
+func TestIdleShutdownDuringTransportReconnect(t *testing.T) {
+	t.Parallel()
+	h := newHostSession(Config{}, protocol.Material{}, nil)
+	h.closed.Store(true)
+	h.noteInitialGone()
+	if !h.claimIdleShutdown() {
+		t.Fatal("transport disconnect prevented workspace end")
+	}
+	h.resetAfterFailedConnect()
+	if err := h.addSession(&workspaceSession{id: "late"}); !errors.Is(err, net.ErrClosed) {
+		t.Fatalf("transport reset lost ending state: %v", err)
+	}
+}

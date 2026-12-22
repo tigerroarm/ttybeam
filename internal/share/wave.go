@@ -179,6 +179,7 @@ func RunWave(ctx context.Context, cfg Config, opts WaveConfig, streams Streams) 
 	defer host.close()
 	host.startReader()
 	bridge.startSessions()
+	host.noteInitialGone()
 
 	humanOut := io.Writer(streams.Out)
 	outTTY := ptyIsTerminal(streams.Out)
@@ -227,7 +228,10 @@ func RunWave(ctx context.Context, cfg Config, opts WaveConfig, streams Streams) 
 
 	timer := time.NewTimer(time.Until(host.deadline()))
 	defer timer.Stop()
-	defer watchExtendShortcut(runCtx, streams.In, host.RequestExtend)()
+	stopRequested := make(chan struct{}, 1)
+	defer watchAttachShortcuts(runCtx, streams.In, stopRequested, func() {
+		printShareLinks(humanOut, nil, links, cfg.Writable)
+	}, host.RequestExtend)()
 	exitCode := 0
 	var reason string
 	var runErr error
@@ -238,6 +242,15 @@ waveLoop:
 		case <-runCtx.Done():
 			exitCode = 130
 			reason = text("received a stop signal", "收到结束信号")
+			break waveLoop
+		case <-stopRequested:
+			reason = text("stopped from the host", "已从主机停止分享")
+			break waveLoop
+		case <-host.WorkspaceIdle():
+			if !host.claimIdleShutdown() {
+				continue
+			}
+			reason = text("no shared terminal remains", "已经没有仍在分享的终端")
 			break waveLoop
 		case <-timer.C:
 			exitCode = 124
@@ -257,6 +270,19 @@ waveLoop:
 					<-result
 					exitCode = 130
 					reason = text("received a stop signal", "收到结束信号")
+					break waveLoop
+				case <-stopRequested:
+					cancel()
+					<-result
+					reason = text("stopped from the host", "已从主机停止分享")
+					break waveLoop
+				case <-host.WorkspaceIdle():
+					if !host.claimIdleShutdown() {
+						continue waveReconnect
+					}
+					cancel()
+					<-result
+					reason = text("no shared terminal remains", "已经没有仍在分享的终端")
 					break waveLoop
 				case <-timer.C:
 					cancel()

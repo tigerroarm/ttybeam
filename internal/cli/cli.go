@@ -121,8 +121,8 @@ func parseArgs(args []string, getenv func(string) string, hostName string) (pars
 			for _, arg := range args[1:] {
 				if arg == "--shell" || strings.HasPrefix(arg, "--shell=") {
 					return result, fmt.Errorf("%s", tr(result.language,
-						"attach does not start a shell; it attaches terminals already running in Wave",
-						"attach 不会启动 shell；它接入 Wave 里已经打开的终端"))
+						"attach does not start a shell; it attaches terminals already running in tmux or Wave",
+						"attach 不会启动 shell；它接入 tmux 或 Wave 里已经打开的终端"))
 				}
 			}
 			return parseWaveShareArgs(result, args[1:], getenv, hostName)
@@ -431,7 +431,8 @@ Bash、Zsh、Fish 和任意终端程序都能用:
 
 attach 模式通过终端宿主提供的本地接口接入已有终端。目前支持
 tmux，以及 Wave Terminal 0.14.5。在 tmux 里，请另开一个辅助面板
-运行 attach，当前窗口里的其他面板会被分享。其他终端程序直接用
+运行 attach，当前窗口里的其他面板会被分享。attach 期间，按 Ctrl-^
+再次显示链接，按 Ctrl-_ 续期，按 Ctrl-] 停止。其他终端程序直接用
 ttybeam 或 ttybeam share 新开一个共享终端。wave share 仍然可以用，
 是兼容别名。
 
@@ -491,9 +492,10 @@ Any shell or terminal program works:
 
 attach mode uses the terminal host's local API. It supports tmux and
 Wave Terminal 0.14.5. Inside tmux, run attach from a helper pane; the
-other panes in the current window are shared. Other terminal apps can
-use ttybeam or ttybeam share to start a new shared shell. wave share
-remains available as a compatibility alias.
+other panes in the current window are shared. During attach, press
+Ctrl-^ to show the links again, Ctrl-_ to extend the share, and Ctrl-]
+to stop. Other terminal apps can use ttybeam or ttybeam share to start
+a new shared shell. wave share remains available as a compatibility alias.
 
 Options:
   --relay <url>       relay WebSocket URL (default: TTYBEAM_RELAY)
