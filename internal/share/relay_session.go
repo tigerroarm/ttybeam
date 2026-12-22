@@ -73,6 +73,7 @@ type hostSession struct {
 	order         []string
 	initialID     string
 	creating      int
+	ending        bool // workspace lifecycle, protected by streamMu; not a transport disconnect
 	sessionSeq    int
 	initialEnd    chan int
 	workspaceIdle chan struct{}
@@ -381,6 +382,9 @@ func (h *hostSession) addInitialSession(session *workspaceSession) error {
 func (h *hostSession) addSession(session *workspaceSession) error {
 	h.streamMu.Lock()
 	defer h.streamMu.Unlock()
+	if h.ending || h.closed.Load() {
+		return net.ErrClosed
+	}
 	if len(h.sessions) >= maxWorkspaceSessions {
 		return localizedErrorf("a workspace can contain at most %d terminals", "工作区最多包含 %d 个终端", maxWorkspaceSessions)
 	}
@@ -434,14 +438,16 @@ func (h *hostSession) noteInitialGone() {
 
 // claimIdleShutdown ends the share only when the first shell is gone and no
 // terminal is alive or still being created. The check and the close flag share
-// streamMu with session creation, so a create that starts during shutdown loses.
+// streamMu with session creation. Do not mark the transport closed here:
+// it may be reconnecting, and the final workspace-ended event still needs
+// a live writer if there is one.
 func (h *hostSession) claimIdleShutdown() bool {
 	h.streamMu.Lock()
 	defer h.streamMu.Unlock()
-	if !h.initialGone.Load() || len(h.sessions) > 0 || h.creating > 0 || h.closed.Load() {
+	if !h.initialGone.Load() || len(h.sessions) > 0 || h.creating > 0 || h.ending {
 		return false
 	}
-	h.closed.Store(true)
+	h.ending = true
 	return true
 }
 
@@ -767,7 +773,7 @@ func (h *hostSession) resizeLocalSessions(cols, rows int) error {
 
 func (h *hostSession) createRemoteSession(cols, rows int) {
 	h.streamMu.Lock()
-	if h.closed.Load() {
+	if h.ending || h.closed.Load() {
 		h.streamMu.Unlock()
 		return
 	}
@@ -811,7 +817,7 @@ func (h *hostSession) createRemoteSession(cols, rows int) {
 
 	h.streamMu.Lock()
 	h.creating--
-	if h.closed.Load() {
+	if h.ending || h.closed.Load() {
 		h.streamMu.Unlock()
 		_ = terminal.Kill()
 		_ = terminal.Close()
@@ -935,6 +941,9 @@ func (h *hostSession) sendWorkspaceEnd(reason string) {
 }
 
 func (h *hostSession) finish(reason string) {
+	h.streamMu.Lock()
+	h.ending = true
+	h.streamMu.Unlock()
 	if h.ws == nil {
 		h.closeDisconnectedRoom()
 	}
@@ -1200,7 +1209,7 @@ func (h *hostSession) handleRemoteControl(action, sid string, cols, rows int) {
 		callback := h.createSess
 		h.callbackMu.RUnlock()
 		if callback != nil {
-			callback(cols, rows)
+			h.createExternalSession(callback, cols, rows)
 		} else {
 			h.createRemoteSession(cols, rows)
 		}
@@ -1209,6 +1218,26 @@ func (h *hostSession) handleRemoteControl(action, sid string, cols, rows int) {
 	default:
 		h.sendSessionError(text("Unsupported terminal action.", "不支持的终端操作。"))
 	}
+}
+
+// External adapters create sessions asynchronously with respect to workspace
+// shutdown. Reserve creation under streamMu just like a locally created PTY.
+func (h *hostSession) createExternalSession(callback func(int, int), cols, rows int) {
+	h.streamMu.Lock()
+	if h.ending || h.closed.Load() {
+		h.streamMu.Unlock()
+		return
+	}
+	h.creating++
+	h.streamMu.Unlock()
+	defer func() {
+		h.streamMu.Lock()
+		h.creating--
+		h.streamMu.Unlock()
+		h.noteWorkspaceIdle()
+	}()
+
+	callback(cols, rows)
 }
 
 func clampDimension(value, minimum, maximum, fallback int) int {
@@ -1332,6 +1361,9 @@ func (h *hostSession) closeSessions() {
 
 func (h *hostSession) close() {
 	h.closeMu.Do(func() {
+		h.streamMu.Lock()
+		h.ending = true
+		h.streamMu.Unlock()
 		h.closeSessions()
 		close(h.writerStop)
 		h.closed.Store(true)
