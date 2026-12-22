@@ -18,7 +18,7 @@ import (
 	"github.com/tigerroarm/ttybeam/internal/share"
 )
 
-var Version = "0.3.4"
+var Version = "0.3.5"
 
 type action int
 
