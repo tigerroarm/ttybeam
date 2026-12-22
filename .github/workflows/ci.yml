@@ -200,6 +200,7 @@ jobs:
           TTYBEAM_REPLAY_PROBE: ${{ matrix.link == 'weak' && '1' || '0' }}
           TTYBEAM_REQUIRE_PASTE: "1"
           TTYBEAM_ATTACH_TMUX: ${{ matrix.browser == 'chromium' && matrix.link == 'normal' && '1' || '0' }}
+          TTYBEAM_FULLSCREEN_PROBE: ${{ matrix.browser == 'chromium' && matrix.link == 'normal' && '1' || '0' }}
         run: |
           set -euo pipefail
           export TTYBEAM_PLAYWRIGHT="$RUNNER_TEMP/ttybeam-e2e/node_modules/playwright/index.mjs"
