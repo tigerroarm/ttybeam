@@ -261,8 +261,8 @@ ttybeam share -- fish</code></pre>
               </div>
               <h3>Attach panes from a supported terminal app.</h3>
               <p>
-                Wave Terminal 0.14.5 works with release v0.3.4. Source builds after v0.3.4 also support
-                attaching tmux panes from a helper pane. See your release notes for support.
+                TTYBeam v0.3.5 and later support Wave Terminal 0.14.5 and tmux.
+                In a tmux window, run attach from a helper pane. Older v0.3.4 supports Wave only.
               </p>
               <pre><code>ttybeam attach</code></pre>
               <div class="join-command">
@@ -613,10 +613,10 @@ ttybeam share -- fish</code></pre>
               <summary>Can it attach terminals that are already open?<span class="faq-plus"></span></summary>
               <div class="faq-answer">
                 <p>
-                  Some terminal apps expose a local API for their panes. The current adapter
-                  supports Wave Terminal 0.14.5 in v0.3.4: run <code>ttybeam attach</code> inside a Wave
-                  pane. For tmux, use a current source build after v0.3.4 or a later release with tmux support. Existing panes cannot be deleted from the browser; terminals created
-                  during the share can be closed remotely.
+                  Some terminal apps expose a local API for their panes. From v0.3.5, run
+                  <code>ttybeam attach</code> inside a Wave Terminal 0.14.5 pane or from a helper
+                  pane in the tmux window you want to share. Existing panes cannot be deleted from
+                  the browser; terminals created during the share can be closed remotely.
                 </p>
               </div>
             </details>

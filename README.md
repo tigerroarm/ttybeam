@@ -52,7 +52,7 @@ The default lifetime is 30 minutes. Use `--ttl 45m` or `--ttl 2h`; the maximum i
 
 The commands above start terminals controlled by TTYBeam. Some terminal apps also expose their existing panes through a local API, so TTYBeam can attach those panes as well.
 
-Source builds after v0.3.4 support tmux and Wave Terminal 0.14.5. Released v0.3.4 supports Wave only; to use tmux, build current main or install a later release whose notes confirm tmux support. Inside tmux, open a helper pane and run:
+TTYBeam v0.3.5 and later support tmux and Wave Terminal 0.14.5. The older v0.3.4 release supports Wave only. With tmux installed and running on the host, open a helper pane in the window to share and run:
 
 ```sh
 ttybeam attach

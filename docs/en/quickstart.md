@@ -89,7 +89,7 @@ Every viewer shares the same workspace. Up to 8 browser connections and 24 termi
 
 ## Existing terminals in Wave and tmux
 
-The commands above create terminals owned by TTYBeam. Wave Terminal 0.14.5 is supported by v0.3.4. The tmux adapter is available in source builds after v0.3.4; use current main or a later release whose notes confirm tmux support. In tmux, open a helper pane and run `ttybeam attach`. The other panes in the window stay running after the share ends.
+The commands above create terminals owned by TTYBeam. TTYBeam v0.3.5 and later support tmux and Wave Terminal 0.14.5; older v0.3.4 supports Wave only. With tmux running on the host, open a helper pane in the window you want to share and run `ttybeam attach`. The other panes in the window stay running after the share ends.
 
 Run this inside a Wave terminal pane:
 
@@ -160,7 +160,7 @@ Check that the host and viewer use the same relay. For a self-hosted viewer, als
 
 ### No terminals appear
 
-The host may have exited, the TTL may have expired, or a Wave workspace may have no other terminal panes to attach.
+The host may have exited, the TTL may have expired, or the Wave workspace or current tmux window may have no other terminal panes to attach.
 
 ### Typing does nothing
 

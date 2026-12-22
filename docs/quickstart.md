@@ -91,7 +91,7 @@ ttybeam --read-only
 
 ## 接入 Wave 或 tmux 里已经开着的终端
 
-上面的命令会新建由 TTYBeam 管理的终端。正式版 v0.3.4 支持 Wave Terminal 0.14.5。tmux 接入在 v0.3.4 后的源码中提供；请构建当前 main 或安装发行说明中明确支持 tmux 的后续版本。在 tmux 中另开辅助面板运行 `ttybeam attach`；结束分享时原来的其他面板继续运行。
+上面的命令会新建由 TTYBeam 管理的终端。v0.3.5 及后续版本支持接入 tmux 和 Wave Terminal 0.14.5；旧版 v0.3.4 仅支持 Wave。主机运行 tmux 时，在要分享的窗口里另开辅助面板运行 `ttybeam attach`；结束分享时原来的其他面板继续运行。
 
 在 Wave 的终端面板里运行：
 
@@ -160,7 +160,7 @@ ttybeam wave join 'https://ttybeam.pages.dev/t/<room>#k=...&i=...' --split right
 
 ### 打开后没有终端
 
-发起进程可能已经退出，TTL 可能已经到期，或者 Wave 工作区里没有其他终端面板可以接入。
+发起进程可能已经退出，TTL 可能已经到期，或者 Wave 工作区、当前 tmux 窗口里没有其他终端面板可以接入。
 
 ### 输入没有反应
 

@@ -11,7 +11,7 @@ and type. A read-only link can switch and watch, but cannot type. It does not st
 desktop, browser windows, notifications, or other apps.
 
 The main path starts Bash, Zsh, Fish, or another command on the host. The current adapter for
-already-running panes supports Wave Terminal 0.14.5 in v0.3.4. To attach tmux panes, use a source build after v0.3.4 or a later release whose notes confirm tmux support.
+already-running panes supports tmux and Wave Terminal 0.14.5 in v0.3.5 and later. In tmux, run `ttybeam attach` from a helper pane in the window you want to share. Older v0.3.4 supports Wave only.
 
 ### Which shells can I use?
 
