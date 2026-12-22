@@ -1230,8 +1230,8 @@ textarea {
   }
 
   .write-warning strong {
-    display: block;
-    margin-right: 0;
+    display: inline;
+    margin-right: 3px;
   }
 
   .viewer-main {
