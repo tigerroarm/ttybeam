@@ -258,8 +258,8 @@ ttybeam share -- fish</code></pre>
               </div>
               <h3>接入支持本地接口的终端面板。</h3>
               <p>
-                正式版 v0.3.4 支持 Wave Terminal 0.14.5。之后的源码也支持通过 tmux 辅助面板接入已有面板。
-                具体支持情况请看对应版本的发行说明。
+                TTYBeam v0.3.5 及后续版本支持 Wave Terminal 0.14.5 和 tmux。
+                在 tmux 窗口中另开辅助面板运行 attach 即可接入。旧版 v0.3.4 仅支持 Wave。
               </p>
               <pre><code>ttybeam attach</code></pre>
               <div class="join-command">
@@ -602,8 +602,8 @@ ttybeam share -- fish</code></pre>
               <summary>已经开着的终端能接进来吗？<span class="faq-plus"></span></summary>
               <div class="faq-answer">
                 <p>
-                  有些终端软件会给已经打开的面板提供本地接口。v0.3.4 适配 Wave Terminal 0.14.5：
-                  在 Wave 面板里运行 <code>ttybeam attach</code>。tmux 接入需要之后的源码构建或明确支持 tmux 的后续正式版。浏览器删不掉原有面板；
+                  有些终端软件会给已经打开的面板提供本地接口。从 v0.3.5 起，可以在 Wave Terminal 0.14.5 的面板中，
+                  或在要分享的 tmux 窗口中另开辅助面板，运行 <code>ttybeam attach</code>。浏览器删不掉原有面板；
                   分享期间新建的终端可以从远端关掉。
                 </p>
               </div>
