@@ -13,6 +13,7 @@ import { createInterface } from "node:readline";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 import { sampleEcho } from "./echo-probe.mjs";
+import { testTmuxAttach } from "./test-tmux-attach.mjs";
 import { startLinkProfile } from "./test-link-profile.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -303,6 +304,10 @@ try {
     await watch("#overlayTitle","This share is no longer available",stalePage);
     assert.equal(await stalePage.locator("#newSession").isVisible(),false);
     report.stopped_share_rejected = true;
+  }
+  if (process.env.TTYBEAM_ATTACH_TMUX === "1") {
+    await testTmuxAttach({temp, cli, relay:relayURL.href, viewer:viewerBase, context, watch, rows});
+    report.tmux_lifecycle = true;
   }
   console.log(JSON.stringify(report));
 } catch (error) {
